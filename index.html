@@ -1,508 +1,1320 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QuizMaster - GK Quiz</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizMaster | General Knowledge Championship</title>
+<meta name="description" content="QuizMaster: general knowledge quizzes with leaderboards, or build your own.">
+<meta name="theme-color" content="#e2681f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23e2681f'/%3E%3Ctext x='32' y='46' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fbf7ef'%3EQ%3C/text%3E%3C/svg%3E">
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+<!--
+  HOW THIS FILE WORKS (read this first)
+  HTML : an empty <div id="root">. React draws everything inside it.
+  CSS  : the style block (design tokens first, then one section per screen).
+  JS   : the last script, in five parts:
+    1 DATA      questions, subjects, papers (quizzes), backgrounds
+    2 ALGORITHMS  question drawing, scoring, leaderboard logic (the DSA part)
+    3 SOUND     music, effects and audio questions synthesised with the Web Audio API (no audio files)
+    4 SCREENS   React components: Home, Setup, Quiz, Result, Board, BgPicker
+    5 APP       the root component that switches between screens
+  Libraries come from a CDN pinned to exact versions with integrity hashes, so the browser
+  can cache them for a year and refuse tampered files. htm gives JSX-style markup with no build step.
+-->
 
-        body {
-            margin: 0;
-            min-height: 100vh;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(180deg, #6ec6ff 0%, #b3e5fc 55%, #a5d6a7 100%);
-            background-image: url("rainbow-landscape.jpg");
-            background-position: center;
-            background-size: cover;
-            background-attachment: fixed;
-            background-repeat: no-repeat;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-            color: #3c2415;
-        }
+<!-- Open connections to every host immediately, then load fonts without blocking first paint -->
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..600&family=Lilita+One&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..600&family=Lilita+One&display=swap"></noscript>
 
-        /* Top-right button to load/save background image if local file path fails */
-        .bg-picker {
-            position: fixed;
-            top: 14px;
-            right: 14px;
-            background: rgba(255, 243, 215, 0.92);
-            border: 2px solid #8a4c20;
-            color: #713813;
-            padding: 8px 14px;
-            border-radius: 10px;
-            font-size: 0.85rem;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-            transition: transform 0.15s ease, background 0.15s ease;
-        }
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js" integrity="sha384-toVdrLSMaw7Y55MowcKqkmFL/Ek6Sky62NOk0b5sDDZBu2wcoPyyQUt9unDVjXhL" crossorigin="anonymous"></script>
 
-        .bg-picker:hover {
-            background: #ffe0a5;
-            transform: translateY(-1px);
-        }
+<style>
+/* ---------- Design tokens ---------- */
+:root{
+  --paper:#fff7e8; --ink:#2b1b17; --mute:#7a5a47; --line:rgba(43,27,23,.2);
+  --orange:#ff8a3d; --coral:#ff5d73; --teal:#19b8a6; --purple:#7c5cff; --sun:#ffc83d; --green:#35c26b; --red:#ef476f;
+  --serif:'Lilita One',Fredoka,system-ui,sans-serif; --sans:Fredoka,system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;font:500 17px/1.4 var(--sans);color:var(--ink);background:#ffb88c}
+h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:.3px;line-height:1.15}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:4px solid var(--purple);outline-offset:2px}
+.splash{height:100vh;display:grid;place-items:center;font:3.4rem var(--serif);color:#fff;text-shadow:0 4px 0 var(--ink);animation:bob 1s ease-in-out infinite}
 
-        .card {
-            width: 100%;
-            max-width: 680px;
-            background: rgba(255, 243, 215, 0.96);
-            border: 5px solid #8a4c20;
-            border-radius: 24px;
-            padding: 32px;
-            text-align: center;
-            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32);
-        }
+/* ---------- Background + floating shapes ---------- */
+.bg{position:fixed;inset:0;z-index:0;contain:strict}
+.shape{position:fixed;bottom:-12%;left:var(--x);font-size:var(--s);color:#fff;opacity:.4;pointer-events:none;z-index:0;will-change:transform;animation:rise var(--d) linear var(--dl) infinite}
+@keyframes rise{to{transform:translateY(-125vh) rotate(360deg)}}
 
-        h1 {
-            color: #713813;
-            font-size: 2.5rem;
-            margin: 0 0 8px 0;
-        }
+/* ---------- Layout ---------- */
+.app{position:relative;z-index:1;max-width:940px;margin:0 auto;padding:14px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.brand{font:1.6rem var(--serif);letter-spacing:.3px;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:4px 16px;box-shadow:0 4px 0 var(--ink)}
+.nav{display:flex;gap:10px}
+.nb{background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-weight:600;box-shadow:0 4px 0 var(--ink);transition:transform .15s,box-shadow .15s}
+.nb:hover{transform:translateY(-2px) rotate(-1deg)}
+.nb:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.nb.note{width:46px;height:46px;padding:0;border-radius:50%;font-size:1.4rem;position:relative}
+.nb.note:not(.off){animation:bob 1.3s ease-in-out infinite}
+.nb.note.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:4px;background:var(--red);border-radius:4px;transform:rotate(-45deg)}
+.screen{animation:fadeUp .45s ease both}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:24px}
+.eyebrow{font:600 .8rem var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--coral)}
+.label{display:inline-block;background:var(--paper);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);padding:2px 16px;font:1.5rem var(--serif);margin:30px 0 14px}
+h2{font-size:1.7rem}
+.mute{color:var(--mute);font-size:.95rem}
 
-        .tagline {
-            color: #80532f;
-            font-style: italic;
-            margin: 0 0 22px 0;
-        }
+/* ---------- Buttons / inputs ---------- */
+.btn{display:inline-block;padding:10px 22px;background:var(--sun);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);font-weight:600;text-align:center;transition:transform .12s,box-shadow .12s}
+.btn:hover:not(:disabled){transform:translateY(-2px)}
+.btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:var(--green);color:#fff;font-size:1.1rem}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+input[type=text]{width:100%;max-width:320px;padding:9px 14px;border:3px solid var(--ink);border-radius:14px;background:#fff}
+input[type=range]{width:100%;accent-color:var(--orange);height:28px}
+.shake{animation:shake .45s}
 
-        .best-score-badge {
-            display: inline-block;
-            background: #ffe0a5;
-            border: 2px solid #b87936;
-            border-radius: 999px;
-            padding: 6px 16px;
-            font-weight: bold;
-            font-size: 0.95rem;
-            margin-bottom: 16px;
-        }
+/* ---------- Home ---------- */
+.masthead{text-align:center}
+.title{font-size:clamp(2.8rem,10vw,5rem);line-height:1;margin:6px 0 10px;text-shadow:0 4px 0 var(--ink);-webkit-text-stroke:2px var(--ink);paint-order:stroke fill}
+.title span{display:inline-block;animation:pop .7s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--i)*70ms)}
+.title span:hover{animation:wiggle .4s}
+.lede{max-width:56ch;margin:0 auto;color:var(--mute)}
+.who{margin-top:18px}
+.who label{display:block;font-weight:600;margin-bottom:6px}
+.papers{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.paper{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;text-align:left;background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:20px 16px 14px;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s;animation:pop .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i)*50ms + .2s)}
+.paper::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:var(--c)}
+.paper:hover{transform:translateY(-5px) rotate(-1deg);box-shadow:0 11px 0 var(--ink)}
+.paper:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.num{grid-row:span 2;font:2rem var(--serif);color:var(--c);transition:transform .2s}
+.paper:hover .num{transform:scale(1.2) rotate(8deg)}
+.pname{font:1.3rem var(--serif)}
+.pdesc{grid-column:2;color:var(--mute);font-size:.9rem}
+.pmeta{grid-column:1/-1;margin-top:10px;display:flex;justify-content:space-between;gap:8px;font-size:.82rem;color:var(--mute);border-top:2px dashed var(--line);padding-top:8px}
+.pmeta b{color:var(--ink);font-weight:600}
+.custom{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(120deg,#fff7e8,#ffe1b8)}
 
-        .info {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-            font-weight: bold;
-            font-size: 1rem;
-        }
+/* ---------- Setup ---------- */
+.field{margin:20px 0}
+.field>label,.field>.fl{display:block;font-weight:600;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{padding:5px 14px;background:#fff;border:3px solid var(--ink);border-radius:999px;font-weight:600;transition:transform .12s}
+.chip:hover{transform:translateY(-2px)}
+.chip.on{background:var(--teal);color:#fff;box-shadow:0 3px 0 var(--ink)}
+.chip small{opacity:.75;margin-left:5px;font-weight:400}
+.val{font:1.6rem var(--serif);color:var(--orange)}
+.switch{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+.switch input{width:22px;height:22px;accent-color:var(--teal)}
 
-        .progress-track {
-            width: 100%;
-            height: 10px;
-            background: #e6cfa3;
-            border-radius: 999px;
-            overflow: hidden;
-            border: 1px solid #b87936;
-            margin-bottom: 22px;
-        }
+/* ---------- Quiz ---------- */
+.qmeta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:600}
+.qmeta>span{background:#fff;border:3px solid var(--ink);border-radius:999px;padding:1px 14px;font-size:.9rem}
+.qmeta .topic{background:var(--sun)}
+.qmeta button{background:#fff;border:3px solid var(--ink);border-radius:999px;padding:1px 14px;font-size:.9rem;font-weight:600}
+.progress,.tbar{height:16px;background:#fff;border:3px solid var(--ink);border-radius:999px;overflow:hidden;margin-top:12px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--green));transition:width .4s}
+.tbar{height:14px;margin-top:8px}
+.tbar i{display:block;height:100%;background:var(--teal);transform-origin:left;will-change:transform}
+.tbar.low i{background:var(--red)}
+@keyframes drain{to{transform:scaleX(0)}}
+.tnum{float:right;font:600 .9rem var(--sans);color:var(--mute);margin-top:6px}
+.tnum.low{color:var(--red);animation:pulse .5s infinite}
+.media{margin:20px 0 -8px}
+.flag{width:230px;max-width:70%;border:3px solid var(--ink);border-radius:8px;box-shadow:0 4px 0 var(--ink);display:block}
+.sky{width:240px;max-width:70%;background:#1a2147;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);display:block}
+.q{font-size:clamp(1.35rem,3.6vw,1.9rem);line-height:1.25;margin:26px 0 22px;min-height:3.2em}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);transition:transform .12s,background .15s;animation:pop .4s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i)*70ms)}
+.opt b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--sun);border:2px solid var(--ink)}
+.opt:hover:not(:disabled){transform:translateY(-3px);background:#fff1c9}
+.opt:disabled{cursor:default}
+.opt.good{background:var(--green);color:#fff;animation:jump .5s}
+.opt.bad{background:var(--red);color:#fff;animation:shake .5s}
+.opt.dim{opacity:.55}
+.fb{min-height:30px;margin-top:16px;font-weight:600;font-size:1.1rem}
+.fb.good{color:#1c8a47}.fb.bad{color:#c81e4b}
 
-        .progress-fill {
-            height: 100%;
-            width: 10%;
-            background: #65b52e;
-            transition: width 0.3s ease;
-        }
+/* ---------- Result ---------- */
+.score{display:flex;align-items:baseline;gap:10px;margin:4px 0 2px}
+.score span{font:clamp(3.6rem,14vw,6rem) var(--serif);line-height:1;color:var(--orange);text-shadow:0 4px 0 var(--ink)}
+.score small{font:1.8rem var(--serif);color:var(--mute)}
+.grade{font-size:1.8rem}
+.rank{display:inline-block;margin-top:12px;padding:4px 16px;background:var(--sun);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin:22px 0}
+.stat{background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px 12px;animation:pop .5s cubic-bezier(.3,1.5,.5,1) both}
+.stat b{display:block;font:1.6rem var(--serif);color:var(--purple)}
+.stat span{font-size:.8rem;color:var(--mute)}
+.trow{display:grid;grid-template-columns:150px 1fr 48px;gap:12px;align-items:center;margin:8px 0;font-size:.95rem}
+.tr-bg{height:14px;background:#fff;border:2px solid var(--ink);border-radius:99px;overflow:hidden}
+.tr-bg i{display:block;height:100%;background:var(--orange)}
+details{margin-top:16px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 14px}
+summary{cursor:pointer;font-weight:600}
+.rev{padding:10px 0;border-top:2px dashed var(--line);font-size:.95rem;content-visibility:auto;contain-intrinsic-size:auto 64px}
+.rev .ok{color:#1c8a47;font-weight:600}.rev .no{color:#c81e4b;font-weight:600}
 
-        #question {
-            font-size: 1.35rem;
-            line-height: 1.4;
-            margin: 20px 0 24px 0;
-        }
+/* ---------- Leaderboard ---------- */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:10px 0}
+.tab{flex:none;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:4px 14px;font-weight:600}
+.tab.on{background:var(--teal);color:#fff;box-shadow:0 3px 0 var(--ink)}
+table{width:100%;border-collapse:collapse}
+th{font-weight:600;font-size:.8rem;color:var(--mute);text-align:left;padding:6px 8px}
+td{padding:10px 8px;border-top:2px dashed var(--line)}
+tr.me td{background:#fff1c9;font-weight:600}
+td.r,th.r{text-align:right}
+.tag{font-size:.65rem;font-weight:600;color:var(--mute);border:2px solid var(--line);border-radius:6px;padding:0 6px;margin-left:8px;text-transform:uppercase;letter-spacing:.06em}
 
-        .options {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
+/* ---------- Background picker ---------- */
+.modal{position:fixed;inset:0;z-index:20;background:rgba(20,12,8,.55);display:grid;place-items:center;padding:16px;animation:fade .2s}
+.sheet{max-width:580px;width:100%;max-height:90vh;overflow:auto;animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:14px}
+.sw{height:68px;border:3px solid var(--ink);border-radius:14px;display:flex;align-items:flex-end;padding:0;overflow:hidden;transition:transform .12s}
+.sw:hover{transform:scale(1.06) rotate(-2deg)}
+.sw.on{outline:4px solid var(--purple);outline-offset:2px}
+.sw span{width:100%;background:rgba(255,247,232,.94);font-size:.75rem;font-weight:600;padding:1px 6px}
 
-        .option {
-            padding: 14px 16px;
-            border: 2px solid #b87936;
-            border-radius: 12px;
-            background: #ffe0a5;
-            color: #4b2b17;
-            font-size: 1rem;
-            font-weight: bold;
-            cursor: pointer;
-            transition: background 0.15s ease, transform 0.1s ease;
-        }
-
-        .option:hover:not(:disabled) {
-            background: #ffd17b;
-            transform: translateY(-1px);
-        }
-
-        .option:disabled {
-            cursor: default;
-        }
-
-        .option.correct {
-            background: #65b52e;
-            border-color: #2d6617;
-            color: #ffffff;
-        }
-
-        .option.wrong {
-            background: #d9534f;
-            border-color: #962d2a;
-            color: #ffffff;
-        }
-
-        .main-button {
-            margin-top: 20px;
-            padding: 14px 28px;
-            border: 2px solid #34751d;
-            border-radius: 12px;
-            background: #65b52e;
-            color: white;
-            font-size: 1.05rem;
-            font-weight: bold;
-            cursor: pointer;
-            transition: background 0.15s ease, transform 0.1s ease;
-        }
-
-        .main-button:hover:not(:disabled) {
-            background: #4d9822;
-            transform: translateY(-1px);
-        }
-
-        .main-button:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-
-        .hidden {
-            display: none;
-        }
-
-        #feedback {
-            min-height: 26px;
-            font-weight: bold;
-            font-size: 1.05rem;
-            margin: 16px 0 0 0;
-        }
-
-        .feedback-correct {
-            color: #2d6617;
-        }
-
-        .feedback-wrong {
-            color: #b52b27;
-        }
-
-        @media (max-width: 520px) {
-            .card {
-                padding: 24px 16px;
-            }
-
-            .options {
-                grid-template-columns: 1fr;
-            }
-
-            h1 {
-                font-size: 2rem;
-            }
-        }
-    </style>
+/* ---------- Animations ---------- */
+@keyframes pop{from{opacity:0;transform:scale(.6) translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-4deg)}}
+@keyframes wiggle{25%{transform:rotate(-10deg) scale(1.15)}75%{transform:rotate(10deg) scale(1.15)}}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+@keyframes jump{40%{transform:translateY(-12px) scale(1.03)}}
+@keyframes pulse{50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.shape{display:none}}
+@media (max-width:600px){.opts{grid-template-columns:1fr}.trow{grid-template-columns:100px 1fr 44px}.nb:not(.note){padding:6px 10px;font-size:.85rem}.brand{font-size:1.3rem}.card{padding:18px}}
+</style>
 </head>
-
 <body>
+<div id="root"><div class="splash">QuizMaster</div></div>
+<noscript>QuizMaster needs JavaScript to run.</noscript>
 
-    <!-- Optional Background Selector if image isn't in the same folder -->
-    <input type="file" id="bgInput" accept="image/*" class="hidden" onchange="loadCustomBg(event)">
-    <button class="bg-picker" onclick="document.getElementById('bgInput').click()" title="Choose rainbow-landscape.jpg from your device">
-        Set Background
-    </button>
+<script>
+addEventListener('DOMContentLoaded', () => { // deferred libraries have loaded by now
+if (!window.React || !window.htm) {
+  document.getElementById('root').innerHTML = '<p style="padding:40px;text-align:center;color:#fff">QuizMaster could not load its libraries. Check your internet connection and refresh.</p>';
+  return;
+}
+const { useState, useEffect, useRef, useMemo, memo } = React;
+const html = htm.bind(React.createElement); // html`<div>..</div>` creates React elements
 
-    <main class="card">
+/* =====================================================================
+   PART 1 - DATA
+   ===================================================================== */
+const TOPICS = { // id -> display name
+  cin:'Cinema', mus:'Music', spo:'Sport', sci:'Science', spa:'Space & Astronomy', tec:'Technology',
+  his:'History', geo:'Geography', ind:'India', lit:'Literature & Art', nat:'Nature', foo:'Food & Drink',
+  vis:'Visual Round', aud:'Audio Round'
+};
 
-        <!-- Welcome Screen -->
-        <section id="welcome">
-            <h1>QuizMaster</h1>
-            <p class="tagline">A Little Curiosity Goes a Long Way!</p>
+// ONE LINE = ONE QUESTION:  topic|question|CORRECT answer|wrong|wrong|wrong
+// To add a question, add a line. The correct answer is always 3rd; the app shuffles the options.
+const RAW = `
+cin|Which cinematographer won the Academy Award for his work on Apocalypse Now (1979)?|Vittorio Storaro|Gordon Willis|Haskell Wexler|Nestor Almendros
+cin|Who composed the score for Sergio Leone's Once Upon a Time in the West (1968)?|Ennio Morricone|Nino Rota|Riz Ortolani|Carlo Rustichelli
+cin|Which film won the first Palme d'Or awarded at Cannes under that name, in 1955?|Marty|Rififi|La Strada|Ugetsu Monogatari
+cin|Which film's 1951 Golden Lion at Venice is credited with introducing Japanese cinema to Western audiences?|Rashomon|Ugetsu Monogatari|Tokyo Story|Seven Samurai
+cin|Who composed the music for Satyajit Ray's Pather Panchali (1955)?|Ravi Shankar|Vilayat Khan|Ali Akbar Khan|Salil Chowdhury
+cin|Guru Dutt's Kaagaz Ke Phool (1959) is celebrated as the first Indian film shot in which widescreen process?|CinemaScope|Cinerama|VistaVision|Todd-AO
+cin|Which cinematographer shot Guru Dutt's Pyaasa and Kaagaz Ke Phool?|V. K. Murthy|Subrata Mitra|Radhu Karmakar|Jaywant Pathare
+cin|Which 1987 Mani Ratnam film starring Kamal Haasan was loosely inspired by the life of Mumbai don Varadarajan Mudaliar?|Nayakan|Mouna Ragam|Agni Natchathiram|Thalapathi
+cin|Which Indian film was nominated for the Best Foreign Language Film Oscar at the 30th Academy Awards?|Mother India|Pyaasa|Awaara|Do Bigha Zamin
+cin|Which prize did Mira Nair's Salaam Bombay! win at Cannes in 1988?|Camera d'Or|Jury Prize|Grand Prix|Palme d'Or
+cin|Which 1972 film was Adoor Gopalakrishnan's feature debut?|Swayamvaram|Piravi|Chemmeen|Nirmalyam
+cin|Which Bengali director made Meghe Dhaka Tara (1960) and Subarnarekha?|Ritwik Ghatak|Mrinal Sen|Tapan Sinha|Satyajit Ray
+cin|Satyajit Ray's Charulata (1964) is adapted from which Tagore novella?|Nastanirh|Ghare Baire|Chokher Bali|Shesher Kobita
+cin|In what year did Satyajit Ray receive an honorary Academy Award?|1992|1985|1989|1995
+cin|Which cinematographer became Ingmar Bergman's regular collaborator from The Virgin Spring (1960), after Gunnar Fischer?|Sven Nykvist|Jack Cardiff|Freddie Young|Raoul Coutard
+cin|What is the title of Francois Truffaut's 1954 Cahiers du Cinema essay attacking the 'tradition of quality'?|A Certain Tendency of the French Cinema|The Evolution of Film Language|Ontology of the Photographic Image|The Birth of a New Avant-Garde
+cin|Who was the cinematographer of Godard's Breathless (1960)?|Raoul Coutard|Henri Decae|Nestor Almendros|Sacha Vierny
+cin|Who wrote the screenplay for Alain Resnais's Hiroshima mon amour (1959)?|Marguerite Duras|Alain Robbe-Grillet|Jean Cayrol|Francoise Sagan
+cin|Which 1961 Golden Lion winner, scripted by Alain Robbe-Grillet, is set in a baroque chateau?|Last Year at Marienbad|Hiroshima mon amour|Jules and Jim|Cleo from 5 to 7
+cin|Which Italian film won the Palme d'Or at Cannes in 1963?|The Leopard|8 1/2|L'Eclisse|Salvatore Giuliano
+cin|Which film won the Academy Award for Outstanding Picture at the very first ceremony?|Wings|Sunrise|The Racket|7th Heaven
+cin|Who played Joan in Carl Dreyer's The Passion of Joan of Arc (1928)?|Maria Falconetti|Lillian Gish|Louise Brooks|Asta Nielsen
+cin|Which Tamil director launched Rajinikanth's film career with Apoorva Raagangal (1975)?|K. Balachander|Bharathiraja|J. Mahendran|K. Vishwanath
+cin|Who was the cinematographer of Citizen Kane?|Gregg Toland|Karl Struss|James Wong Howe|Arthur Edeson
+cin|Who won the Oscar for Best Director for Casablanca?|Michael Curtiz|Howard Hawks|William Wyler|John Huston
+cin|Which Alfred Hitchcock film won the Academy Award for Best Picture?|Rebecca|Notorious|Suspicion|Spellbound
+cin|Which composer wrote the strings-only score for Hitchcock's Psycho?|Bernard Herrmann|Miklos Rozsa|Dimitri Tiomkin|Max Steiner
+cin|Who chaired the Cannes jury that awarded the Palme d'Or to Pulp Fiction in 1994?|Clint Eastwood|Jeanne Moreau|Bernardo Bertolucci|Roman Polanski
+cin|Who won the Best Actor prize at Cannes in 2000 for In the Mood for Love?|Tony Leung Chiu-wai|Chow Yun-fat|Leslie Cheung|Takeshi Kaneshiro
+cin|Which composer scored nearly all of Krzysztof Kieslowski's later films, including the Three Colours trilogy?|Zbigniew Preisner|Krzysztof Komeda|Wojciech Kilar|Michal Lorenc
+cin|Tarkovsky's Solaris (1972) is adapted from the novel by which author?|Stanislaw Lem|Arkady Strugatsky|Philip K. Dick|Ray Bradbury
+cin|Which Tarkovsky film won the Golden Lion at Venice in 1962?|Ivan's Childhood|Andrei Rublev|Mirror|Stalker
+cin|Which Kurosawa film transposes Macbeth to feudal Japan?|Throne of Blood|Ran|The Bad Sleep Well|Kagemusha
+cin|The dolly zoom shot, devised by Irmin Roberts, is most famously associated with which Hitchcock film?|Vertigo|Rear Window|North by Northwest|Psycho
+cin|Which 1935 film is generally regarded as the first feature made entirely in three-strip Technicolor?|Becky Sharp|Snow White and the Seven Dwarfs|The Wizard of Oz|The Adventures of Robin Hood
+cin|What aspect ratio was standardised by the Academy for sound film in 1932?|1.37:1|1.33:1|1.85:1|2.35:1
+cin|Who won the Oscar for Best Cinematography for Barry Lyndon (1975)?|John Alcott|Geoffrey Unsworth|Douglas Slocombe|Freddie Young
+cin|Which editor and sound designer won Oscars for both on The English Patient (1996)?|Walter Murch|Thelma Schoonmaker|Michael Kahn|Dede Allen
+cin|Who holds the record of four Academy Awards for Best Director?|John Ford|William Wyler|Frank Capra|Billy Wilder
+cin|Which film won the Palme d'Or at Cannes in 2011?|The Tree of Life|Melancholia|Midnight in Paris|Drive
+cin|For which film did Nino Rota win his only Academy Award?|The Godfather Part II|The Godfather|La Strada|Romeo and Juliet
+cin|For which film did Roger Deakins win his first Academy Award, after thirteen nominations?|Blade Runner 2049|1917|Skyfall|No Country for Old Men
+cin|M. M. Keeravani won the Best Original Song Oscar in 2023 for which song from RRR?|Naatu Naatu|Dosti|Komuram Bheemudo|Etthara Jenda
+cin|Satyajit Ray's Shatranj Ke Khilari (1977) is based on a short story by which writer?|Premchand|Saadat Hasan Manto|Amrita Pritam|Mahasweta Devi
+mus|In which key is Beethoven's Symphony No. 9?|D minor|C minor|E-flat major|F major
+mus|Who conducted the 1913 premiere of Stravinsky's The Rite of Spring?|Pierre Monteux|Ernest Ansermet|Serge Koussevitzky|Leopold Stokowski
+mus|Which composer wrote the opera Wozzeck?|Alban Berg|Arnold Schoenberg|Anton Webern|Paul Hindemith
+mus|Which composer wrote the piano pieces known as the Gymnopedies?|Erik Satie|Claude Debussy|Gabriel Faure|Maurice Ravel
+mus|How many variations follow the opening aria in Bach's Goldberg Variations?|Thirty|Twenty-four|Thirty-two|Thirty-six
+mus|Who composed the Dave Brubeck Quartet hit Take Five?|Paul Desmond|Dave Brubeck|Joe Morello|Gerry Mulligan
+mus|Which two saxophonists play on Miles Davis's Kind of Blue (1959)?|John Coltrane and Cannonball Adderley|John Coltrane and Sonny Rollins|Cannonball Adderley and Wayne Shorter|John Coltrane and Ben Webster
+mus|Which 1959 Charles Mingus album contains Goodbye Pork Pie Hat?|Mingus Ah Um|The Black Saint and the Sinner Lady|Pithecanthropus Erectus|Blues and Roots
+mus|Who produced The Clash's London Calling (1979)?|Guy Stevens|Chris Thomas|Mickey Most|Sandy Pearlman
+mus|Which Bob Dylan album contains Like a Rolling Stone?|Highway 61 Revisited|Bringing It All Back Home|Blonde on Blonde|Blood on the Tracks
+mus|Which composer wrote Quartet for the End of Time, first performed in a prisoner-of-war camp in 1941?|Olivier Messiaen|Francis Poulenc|Arthur Honegger|Darius Milhaud
+mus|Which Mahler symphony is nicknamed the Symphony of a Thousand?|No. 8|No. 2|No. 3|No. 6
+mus|Which Shostakovich opera was denounced in Pravda in 1936 under the headline Muddle Instead of Music?|Lady Macbeth of the Mtsensk District|The Nose|The Golden Age|The Bolt
+mus|Which mode corresponds to the scale C D E F-sharp G A B?|Lydian|Mixolydian|Phrygian|Locrian
+mus|Which major key has five flats in its signature?|D-flat major|G-flat major|A-flat major|E-flat major
+mus|Which instrument plays the opening melody in Ravel's Bolero?|Flute|Clarinet|Oboe|Bassoon
+mus|Which Hindustani musician, son of Allauddin Khan, was a master of the sarod?|Ali Akbar Khan|Vilayat Khan|Shivkumar Sharma|Bismillah Khan
+mus|Which of these was NOT one of the Trinity of Carnatic music?|Purandara Dasa|Tyagaraja|Syama Sastri|Muthuswami Dikshitar
+mus|Which Hindustani tala has sixteen beats?|Teental|Jhaptal|Ektal|Rupak
+mus|Who composed the score for the Hindi film Teesri Manzil (1966)?|R. D. Burman|Laxmikant-Pyarelal|O. P. Nayyar|Kalyanji-Anandji
+mus|Which lyricist shared the Oscar for Best Original Song with A. R. Rahman for Jai Ho?|Gulzar|Javed Akhtar|Prasoon Joshi|Sameer
+mus|Which composer made his film debut with the Tamil film Annakili (1976)?|Ilaiyaraaja|M. S. Viswanathan|A. R. Rahman|Vidyasagar
+mus|To which gharana did the Hindustani vocalist Bhimsen Joshi belong?|Kirana|Gwalior|Agra|Jaipur-Atrauli
+mus|Which band recorded the 1991 shoegaze album Loveless?|My Bloody Valentine|Slowdive|Ride|Cocteau Twins
+mus|Which composer wrote the Four Last Songs?|Richard Strauss|Gustav Mahler|Hugo Wolf|Alban Berg
+mus|Which Hungarian composer wrote a Concerto for Orchestra in 1943 on a commission from Koussevitzky?|Bela Bartok|Zoltan Kodaly|Gyorgy Ligeti|Witold Lutoslawski
+mus|Who gave the first performance of John Cage's 4'33'' in 1952?|David Tudor|Glenn Gould|Morton Feldman|Cathy Berberian
+mus|Which saxophonist recorded the 1956 album Saxophone Colossus?|Sonny Rollins|Stan Getz|Coleman Hawkins|Lester Young
+mus|Who completed Mozart's Requiem after his death?|Franz Xaver Sussmayr|Joseph Eybler|Antonio Salieri|Johann Nepomuk Hummel
+mus|Which Debussy orchestral work was inspired by a poem of Stephane Mallarme?|Prelude to the Afternoon of a Faun|La Mer|Nocturnes|Images
+his|Which 1648 settlement ended the Thirty Years' War?|Peace of Westphalia|Treaty of Utrecht|Peace of Augsburg|Treaty of Nijmegen
+his|At which 1071 battle did Alp Arslan's Seljuks capture the Byzantine emperor Romanos IV Diogenes?|Manzikert|Dorylaeum|Myriokephalon|Kosovo Polje
+his|Which emperor's edict of 212 extended Roman citizenship to nearly all free inhabitants of the empire?|Caracalla|Septimius Severus|Diocletian|Hadrian
+his|The Holy League defeated the Ottoman fleet in 1571 at which naval battle?|Lepanto|Preveza|Djerba|Actium
+his|Who represented France at the Congress of Vienna in 1814-15?|Talleyrand|Fouche|Chateaubriand|Duc de Richelieu
+his|The 1842 Treaty of Nanking ended which conflict?|First Opium War|Second Opium War|Taiping Rebellion|Sino-French War
+his|Who commanded the Frankish forces that halted an Umayyad advance at Tours in 732?|Charles Martel|Pepin the Short|Clovis I|Odo of Aquitaine
+his|Which 1920 treaty with the Ottoman Empire was never ratified by Turkey and was replaced by the Treaty of Lausanne?|Treaty of Sevres|Treaty of Trianon|Treaty of Neuilly|Treaty of Saint-Germain
+his|Which Mongol ruler proclaimed the Yuan dynasty in China in 1271?|Kublai Khan|Ogedei Khan|Mongke Khan|Hulagu Khan
+his|The Battle of Talas in 751 pitted the Abbasid Caliphate against forces of which Chinese dynasty?|Tang|Song|Sui|Han
+his|Which 1555 agreement let German princes choose Lutheranism or Catholicism for their territories?|Peace of Augsburg|Diet of Worms|Peace of Prague|Concordat of Worms
+his|The 1895 Treaty of Shimonoseki ended which war?|First Sino-Japanese War|Russo-Japanese War|Boxer Rebellion|Second Opium War
+his|Theodore Roosevelt mediated the 1905 Treaty of Portsmouth that ended which war?|Russo-Japanese War|First Sino-Japanese War|Spanish-American War|Second Boer War
+his|Which 1813 Napoleonic battle, the largest in Europe before 1914, is known as the Battle of the Nations?|Leipzig|Wagram|Borodino|Jena
+his|Who led the Taiping Rebellion from its start in 1850 and proclaimed the Heavenly Kingdom of Great Peace?|Hong Xiuquan|Zeng Guofan|Li Hongzhang|Yang Xiuqing
+his|Who was the last Byzantine emperor, killed during the fall of Constantinople in 1453?|Constantine XI Palaiologos|John VIII Palaiologos|Manuel II Palaiologos|Andronikos III Palaiologos
+his|The 1917 Zimmermann Telegram proposed a German military alliance with which country in return for the recovery of Texas?|Mexico|Cuba|Argentina|Canada
+his|Which Soviet leader denounced Stalin's cult of personality in the 1956 'Secret Speech'?|Nikita Khrushchev|Georgy Malenkov|Nikolai Bulganin|Leonid Brezhnev
+his|What was the code name of the July 1943 Allied invasion of Sicily?|Operation Husky|Operation Avalanche|Operation Torch|Operation Dragoon
+his|Which village near Kursk gave its name to the largest armoured clash of July 1943?|Prokhorovka|Kharkov|Rzhev|Vyazma
+his|The 1713 Treaty of Utrecht ended which conflict?|War of the Spanish Succession|War of the Austrian Succession|Nine Years' War|Great Northern War
+his|Whom did Harold Godwinson defeat at Stamford Bridge in September 1066?|Harald Hardrada|Cnut the Great|Sweyn Forkbeard|Olaf Tryggvason
+his|Which pope called for the First Crusade at the Council of Clermont in 1095?|Urban II|Gregory VII|Innocent III|Eugenius III
+his|Which 1485 battle ended Plantagenet rule and brought Henry Tudor to the English throne?|Bosworth Field|Towton|Tewkesbury|Barnet
+his|Which Russian prime minister was shot in Kiev in 1911 and died days later?|Pyotr Stolypin|Sergei Witte|Vladimir Kokovtsov|Ivan Goremykin
+his|The 1902 Treaty of Vereeniging ended which war?|Second Boer War|First Boer War|Zulu War|Matabele War
+his|The 1763 Treaty of Paris ended which war?|Seven Years' War|War of the Austrian Succession|War of Jenkins' Ear|War of 1812
+his|What was the reign name of Zhu Yuanzhang, founder of the Ming dynasty?|Hongwu|Yongle|Xuande|Jiajing
+his|Which Carthaginian general was defeated by Scipio Africanus at Zama in 202 BC?|Hannibal|Hasdrubal Barca|Hamilcar Barca|Mago Barca
+his|Which Athenian general is credited with the victory at Marathon in 490 BC?|Miltiades|Themistocles|Pericles|Aristides
+his|Which 1987 agreement eliminated an entire class of US and Soviet nuclear missiles?|INF Treaty|SALT II|START I|ABM Treaty
+his|The 1955 Afro-Asian Conference that foreshadowed the Non-Aligned Movement was held in which city?|Bandung|Belgrade|Cairo|Colombo
+his|Who proclaimed Ghana's independence in March 1957?|Kwame Nkrumah|Jomo Kenyatta|Julius Nyerere|Leopold Senghor
+his|Which general commanded the Viet Minh forces that defeated the French at Dien Bien Phu in 1954?|Vo Nguyen Giap|Ho Chi Minh|Pham Van Dong|Le Duan
+his|Which Inca emperor was captured by Francisco Pizarro at Cajamarca in 1532?|Atahualpa|Huascar|Tupac Amaru|Manco Inca
+his|Which French king issued the 1598 Edict of Nantes granting toleration to Huguenots?|Henry IV|Henry III|Louis XIII|Francis I
+his|Which leader of the Haitian Revolution died in French captivity at Fort de Joux in 1803?|Toussaint Louverture|Jean-Jacques Dessalines|Henri Christophe|Alexandre Petion
+his|Who headed the Russian Provisional Government when it was overthrown in October 1917?|Alexander Kerensky|Georgy Lvov|Pavel Milyukov|Lavr Kornilov
+his|Which king founded the Achaemenid Persian Empire after defeating the Median king Astyages?|Cyrus II|Darius I|Cambyses II|Xerxes I
+geo|Which strait separates the Malay Peninsula from the Indonesian island of Sumatra?|Strait of Malacca|Sunda Strait|Lombok Strait|Makassar Strait
+geo|Which city is the capital of Burkina Faso?|Ouagadougou|Bamako|Niamey|Conakry
+geo|Which city is the capital of Malawi?|Lilongwe|Blantyre|Zomba|Mzuzu
+geo|The Danube Delta is shared by Romania and which other country?|Ukraine|Bulgaria|Moldova|Serbia
+geo|Which is the largest lake in Africa by surface area?|Lake Victoria|Lake Tanganyika|Lake Malawi|Lake Chad
+geo|Which is the deepest lake in the world?|Lake Baikal|Lake Tanganyika|Caspian Sea|Lake Vostok
+geo|Which cold ocean current contributes to the extreme aridity of the Atacama Desert?|Humboldt Current|Benguela Current|Canary Current|California Current
+geo|Which mountain is the highest peak in the Andes?|Aconcagua|Ojos del Salado|Huascaran|Chimborazo
+geo|Which city is the capital of Tajikistan?|Dushanbe|Bishkek|Ashgabat|Tashkent
+geo|Which city is the capital of Mauritania?|Nouakchott|Nouadhibou|Dakar|Bamako
+geo|Which strait separates Sicily from mainland Italy?|Strait of Messina|Strait of Bonifacio|Strait of Otranto|Strait of Sicily
+geo|Which strait links the Black Sea to the Sea of Marmara?|Bosphorus|Dardanelles|Kerch Strait|Corinth Canal
+geo|Which of these European states is doubly landlocked?|Liechtenstein|Luxembourg|Andorra|Slovakia
+geo|Which of these countries is crossed by the Tropic of Capricorn?|Namibia|Zambia|Angola|Tanzania
+geo|Which of these countries is crossed by the Equator?|Gabon|Cameroon|Tanzania|Rwanda
+geo|Lake Assal, the lowest point in Africa, lies in which country?|Djibouti|Eritrea|Ethiopia|Somalia
+geo|Which river forms much of the border between Zambia and Zimbabwe?|Zambezi|Limpopo|Orange|Okavango
+geo|Which river forms the northern part of the Oder-Neisse border between Germany and Poland?|Oder|Vistula|Elbe|Warta
+geo|The Tigris and Euphrates join to form which waterway?|Shatt al-Arab|Karun|Khabur|Diyala
+geo|The San Andreas Fault is an example of which type of plate boundary?|Transform|Convergent|Divergent|Subduction
+geo|Which Koppen climate classification code denotes a temperate oceanic climate?|Cfb|Csa|Cfa|Dfc
+geo|Which cold, dry wind blows down the Rhone valley to the Mediterranean?|Mistral|Bora|Foehn|Sirocco
+geo|The Harmattan is a dry seasonal wind that blows into West Africa from which desert?|Sahara|Kalahari|Arabian Desert|Gobi
+geo|Which city is the capital of Suriname?|Paramaribo|Georgetown|Cayenne|Port of Spain
+geo|Which city is the capital of Bhutan?|Thimphu|Paro|Punakha|Kathmandu
+geo|Which city is the capital of Brunei?|Bandar Seri Begawan|Kuala Belait|Muara|Kota Kinabalu
+geo|Which city is the capital of Vanuatu?|Port Vila|Honiara|Apia|Noumea
+geo|Which city is the capital of Moldova?|Chisinau|Tiraspol|Balti|Iasi
+geo|The Russian exclave of Kaliningrad Oblast borders Lithuania and which other country?|Poland|Latvia|Belarus|Germany
+geo|Which independent country is entirely surrounded by South Africa?|Lesotho|Eswatini|Botswana|Namibia
+geo|Which of these countries has no coastline on the Caspian Sea?|Uzbekistan|Turkmenistan|Azerbaijan|Iran
+geo|Which sea is defined by ocean currents rather than by any land boundary?|Sargasso Sea|Coral Sea|Tasman Sea|Labrador Sea
+geo|Which is the largest island in the Mediterranean Sea?|Sicily|Sardinia|Cyprus|Crete
+geo|Which volcano's 1815 eruption caused the 'Year Without a Summer' in 1816?|Tambora|Krakatoa|Pinatubo|Laki
+geo|Which African lake lies in the Eastern (Gregory) Rift Valley?|Lake Turkana|Lake Tanganyika|Lake Victoria|Lake Kivu
+geo|The Wallace Line runs through the strait separating Bali from which island?|Lombok|Java|Sumbawa|Flores
+geo|The Gulf of Bothnia lies between Sweden and which country?|Finland|Estonia|Latvia|Norway
+geo|The Skagerrak connects the North Sea with which body of water?|Kattegat|Oresund|Gulf of Riga|Wadden Sea
+geo|The Durand Line is the border between Afghanistan and which country?|Pakistan|Iran|Tajikistan|Turkmenistan
+ind|Which Chinese Buddhist pilgrim visited India during the reign of Harshavardhana?|Xuanzang|Faxian|Yijing|Zhang Qian
+ind|Which Gupta ruler did V. A. Smith call the 'Napoleon of India'?|Samudragupta|Chandragupta II|Skandagupta|Kumaragupta
+ind|Which Chola king built the Brihadisvara Temple at Thanjavur?|Rajaraja I|Rajendra I|Kulottunga I|Aditya I
+ind|Whom did Babur defeat at the First Battle of Panipat in 1526?|Ibrahim Lodi|Sikandar Lodi|Rana Sanga|Hemu
+ind|Whom did Muhammad of Ghor defeat at the Second Battle of Tarain in 1192?|Prithviraj Chauhan|Jaichand of Kannauj|Anangpal Tomar|Bhima II
+ind|Which Governor-General is associated with the Doctrine of Lapse?|Lord Dalhousie|Lord Wellesley|Lord Cornwallis|Lord William Bentinck
+ind|Which Governor-General introduced the Permanent Settlement of Bengal in 1793?|Lord Cornwallis|Warren Hastings|Lord Wellesley|Lord Dalhousie
+ind|Which 1773 British Act created the post of Governor-General of Bengal?|Regulating Act|Pitt's India Act|Charter Act of 1833|Government of India Act 1858
+ind|At which city's 1929 Congress session was the goal of Purna Swaraj declared?|Lahore|Karachi|Calcutta|Nagpur
+ind|The 1932 Poona Pact was signed between Gandhi and which leader?|B. R. Ambedkar|M. A. Jinnah|Bal Gangadhar Tilak|Vallabhbhai Patel
+ind|The 1917 Champaran Satyagraha concerned grievances of cultivators over which crop?|Indigo|Cotton|Opium|Jute
+ind|Which member of the 1946 Cabinet Mission was Secretary of State for India?|Lord Pethick-Lawrence|Stafford Cripps|A. V. Alexander|Lord Wavell
+ind|Who served as Constitutional Adviser to India's Constituent Assembly?|B. N. Rau|Alladi Krishnaswami Ayyar|K. M. Munshi|S. N. Mukherjee
+ind|Which Article of the Indian Constitution provides for President's Rule in a state?|Article 356|Article 352|Article 360|Article 370
+ind|Fundamental Duties were added to the Constitution by which Amendment?|42nd Amendment|44th Amendment|52nd Amendment|73rd Amendment
+ind|Which Constitutional Amendment gave constitutional status to Panchayati Raj institutions?|73rd Amendment|74th Amendment|52nd Amendment|101st Amendment
+ind|Which 1973 Supreme Court case propounded the basic structure doctrine?|Kesavananda Bharati v. State of Kerala|Golaknath v. State of Punjab|Minerva Mills v. Union of India|Maneka Gandhi v. Union of India
+ind|The Directive Principles of State Policy in India's Constitution were inspired by the constitution of which country?|Ireland|Canada|Australia|Germany
+ind|Which is the longest river of peninsular India?|Godavari|Krishna|Kaveri|Mahanadi
+ind|Which is the highest peak of the Western Ghats?|Anamudi|Doddabetta|Mahendragiri|Mullayanagiri
+ind|Which mountain pass connects Srinagar with Leh?|Zoji La|Banihal Pass|Khardung La|Nathu La
+ind|India's only confirmed active volcano, Barren Island, lies in which island group?|Andaman Islands|Lakshadweep|Nicobar Islands|Sundarbans
+ind|Which of these states is crossed by the Tropic of Cancer?|Chhattisgarh|Odisha|Bihar|Maharashtra
+ind|Which economist's model underpinned India's Second Five-Year Plan?|P. C. Mahalanobis|V. K. R. V. Rao|K. N. Raj|C. Rangarajan
+ind|In which year were 14 major commercial banks nationalised in India?|1969|1955|1980|1991
+ind|In which year was the Reserve Bank of India established?|1935|1921|1947|1949
+ind|On which date did India's Goods and Services Tax come into force?|1 July 2017|1 April 2016|1 January 2018|8 November 2016
+ind|From which launch site was India's first satellite Aryabhata launched in 1975?|Kapustin Yar in the USSR|Sriharikota|Baikonur|Kourou
+ind|What was the code name of India's 1974 nuclear test at Pokhran?|Smiling Buddha|Shakti|Operation Vijay|Brass Tacks
+ind|Which classical dance form originates from a village in Andhra Pradesh?|Kuchipudi|Odissi|Mohiniyattam|Kathak
+ind|Which ancient treatise on performing arts is attributed to Bharata Muni?|Natyashastra|Arthashastra|Kamasutra|Dhvanyaloka
+ind|Which 12th-century chronicle of the kings of Kashmir was written by Kalhana?|Rajatarangini|Harshacharita|Kadambari|Mudrarakshasa
+ind|Who received the first Jnanpith Award in 1965?|G. Sankara Kurup|Tarashankar Bandyopadhyay|Kuvempu|Vishnu Dey
+ind|Who in 1925 became the first Indian woman President of the Indian National Congress?|Sarojini Naidu|Annie Besant|Vijaya Lakshmi Pandit|Sucheta Kripalani
+ind|Who was India's first Chief Election Commissioner?|Sukumar Sen|T. N. Seshan|S. P. Sen Verma|K. V. K. Sundaram
+ind|Who was the last Governor-General of India?|C. Rajagopalachari|Lord Mountbatten|Rajendra Prasad|Vallabhbhai Patel
+ind|Which princely state was annexed in September 1948 through Operation Polo?|Hyderabad|Junagadh|Travancore|Bhopal
+ind|Which state became the first to be formed on a linguistic basis in 1953?|Andhra State|Kerala|Karnataka|Maharashtra
+ind|Whom did Sher Shah Suri defeat at the Battle of Chausa in 1539?|Humayun|Akbar|Babur|Kamran Mirza
+ind|Shivaji signed the 1665 Treaty of Purandar with which Mughal commander?|Jai Singh I|Shaista Khan|Afzal Khan|Mahabat Khan
+lit|Who won the 1981 Booker Prize for Midnight's Children?|Salman Rushdie|Vikram Seth|Anita Desai|Amitav Ghosh
+lit|Which Indian author won the 1997 Booker Prize for The God of Small Things?|Arundhati Roy|Kiran Desai|Anita Desai|Jhumpa Lahiri
+lit|Which novel won Kiran Desai the 2006 Booker Prize?|The Inheritance of Loss|Hullabaloo in the Guava Orchard|The Namesake|A Fine Balance
+lit|Which novel won Aravind Adiga the 2008 Booker Prize?|The White Tiger|Between the Assassinations|Last Man in Tower|The Inheritance of Loss
+lit|In which year did Rabindranath Tagore win the Nobel Prize in Literature?|1913|1909|1921|1925
+lit|Which Bengal School painter created the 1905 work Bharat Mata?|Abanindranath Tagore|Nandalal Bose|Jamini Roy|Raja Ravi Varma
+lit|Which Bombay group of artists, founded in 1947, included F. N. Souza, S. H. Raza and M. F. Husain?|Progressive Artists' Group|Calcutta Group|Madras School|Bombay Revivalists
+lit|In which year was T. S. Eliot's The Waste Land first published?|1922|1915|1925|1930
+lit|Who wrote the 1962 novel Pale Fire?|Vladimir Nabokov|Saul Bellow|Thomas Pynchon|John Updike
+lit|Which Kazuo Ishiguro novel won the 1989 Booker Prize?|The Remains of the Day|Never Let Me Go|An Artist of the Floating World|A Pale View of Hills
+lit|Who became the first woman to win the Booker Prize twice, for Wolf Hall and Bring Up the Bodies?|Hilary Mantel|Margaret Atwood|Iris Murdoch|Penelope Lively
+lit|Which author won the 1988 Pulitzer Prize for Fiction for Beloved?|Toni Morrison|Alice Walker|Ralph Ellison|Gloria Naylor
+lit|Which Jhumpa Lahiri book won the 2000 Pulitzer Prize for Fiction?|Interpreter of Maladies|The Namesake|Unaccustomed Earth|The Lowland
+lit|Which Italian dramatist wrote Six Characters in Search of an Author?|Luigi Pirandello|Eduardo De Filippo|Dario Fo|Carlo Goldoni
+lit|Which Indian playwright wrote Tughlaq and Hayavadana?|Girish Karnad|Vijay Tendulkar|Badal Sircar|Mohan Rakesh
+lit|In which museum does Hieronymus Bosch's The Garden of Earthly Delights hang?|Museo del Prado|Rijksmuseum|Kunsthistorisches Museum|Musee du Louvre
+lit|In which year was the first Impressionist group exhibition held in Paris?|1874|1863|1886|1895
+lit|Which architect designed the Guggenheim Museum Bilbao, opened in 1997?|Frank Gehry|Zaha Hadid|Santiago Calatrava|Renzo Piano
+lit|Which Danish architect designed the Sydney Opera House?|Jorn Utzon|Arne Jacobsen|Eero Saarinen|Henning Larsen
+lit|Which Indian architect won the Pritzker Prize in 2018?|B. V. Doshi|Charles Correa|Raj Rewal|Anant Raje
+lit|Who was the first recipient of the Pritzker Architecture Prize, in 1979?|Philip Johnson|Luis Barragan|Kenzo Tange|I. M. Pei
+lit|Which Spanish painter created Las Meninas in 1656?|Diego Velazquez|Francisco Goya|El Greco|Bartolome Murillo
+lit|Which painter pioneered Cubism alongside Pablo Picasso?|Georges Braque|Juan Gris|Fernand Leger|Robert Delaunay
+lit|In which city's Cabaret Voltaire did the Dada movement begin in 1916?|Zurich|Paris|Berlin|Munich
+lit|What name was signed on Marcel Duchamp's 1917 readymade Fountain?|R. Mutt|Rrose Selavy|J. Mott|A. Dada
+lit|Who wrote the novel The Master and Margarita?|Mikhail Bulgakov|Boris Pasternak|Vasily Grossman|Andrei Platonov
+lit|Who won the 1971 Nobel Prize in Literature?|Pablo Neruda|Octavio Paz|Miguel Angel Asturias|Gabriel Garcia Marquez
+lit|Who was the first woman to win the Nobel Prize in Literature, in 1909?|Selma Lagerlof|Grazia Deledda|Sigrid Undset|Gabriela Mistral
+lit|Which author won the 2021 Nobel Prize in Literature?|Abdulrazak Gurnah|Annie Ernaux|Olga Tokarczuk|Louise Gluck
+lit|Which poet wrote Because I could not stop for Death?|Emily Dickinson|Christina Rossetti|Elizabeth Bishop|Sylvia Plath
+lit|Which 19th-century Delhi poet, who died in 1869, wrote ghazals in both Urdu and Persian?|Mirza Ghalib|Mir Taqi Mir|Allama Iqbal|Faiz Ahmed Faiz
+lit|What is the name of the fictional town in R. K. Narayan's stories?|Malgudi|Kanthapura|Mirpur|Gokulpur
+lit|Which museum in Madrid has housed Picasso's Guernica since 1992?|Museo Reina Sofia|Museo del Prado|Museo Thyssen-Bornemisza|Guggenheim Bilbao
+lit|Rembrandt's The Night Watch is the centrepiece of which museum's collection?|Rijksmuseum|Mauritshuis|National Gallery|Musee d'Orsay
+lit|Who won the 2002 Booker Prize for Life of Pi?|Yann Martel|Rohinton Mistry|Peter Carey|Ian McEwan
+tec|Who published the 1936 paper On Computable Numbers, with an Application to the Entscheidungsproblem?|Alan Turing|Alonzo Church|Kurt Godel|John von Neumann
+tec|Ada Lovelace's famous 1843 notes concerned which machine?|Analytical Engine|Difference Engine|Jacquard loom|Tabulating Machine
+tec|In which year was Intel's 4004 microprocessor released?|1971|1969|1974|1976
+tec|Who proposed the World Wide Web at CERN in 1989?|Tim Berners-Lee|Robert Cailliau|Vint Cerf|Marc Andreessen
+tec|The first message sent over ARPANET in 1969 was an attempt to type which word?|LOGIN|LOAD|LOCK|LOGOUT
+tec|Which programming language did Dennis Ritchie create at Bell Labs in the early 1970s?|C|B|BCPL|Pascal
+tec|Who designed the Pascal programming language?|Niklaus Wirth|Edsger Dijkstra|Tony Hoare|Donald Knuth
+tec|Which algorithm, published in 1959, finds shortest paths from a single source in a graph with non-negative edge weights?|Dijkstra's algorithm|Kruskal's algorithm|Floyd-Warshall algorithm|Prim's algorithm
+tec|Who invented the Quicksort algorithm?|Tony Hoare|Edsger Dijkstra|John Backus|Donald Knuth
+tec|Which 1976 paper by Whitfield Diffie and Martin Hellman introduced public-key ideas?|New Directions in Cryptography|A Mathematical Theory of Communication|Communication Theory of Secrecy Systems|The Code Book
+tec|Which electromechanical machine designed by Alan Turing and Gordon Welchman helped break Enigma at Bletchley Park?|Bombe|Colossus|Typex|Purple
+tec|In which year was Apple Computer founded?|1976|1975|1977|1980
+tec|In which city was Microsoft founded in 1975?|Albuquerque|Seattle|Redmond|Palo Alto
+tec|Who led the Sun Microsystems team that created the Java language?|James Gosling|Bjarne Stroustrup|Anders Hejlsberg|Guido van Rossum
+tec|Who created JavaScript at Netscape in 1995?|Brendan Eich|Rasmus Lerdorf|Larry Wall|James Gosling
+tec|Who led the IBM team that developed FORTRAN in the 1950s?|John Backus|Grace Hopper|John McCarthy|Edsger Dijkstra
+tec|Which programming language was created by John McCarthy in 1958?|Lisp|Smalltalk|Prolog|APL
+tec|At which organisation was the Unix operating system developed by Ken Thompson and Dennis Ritchie?|Bell Labs|Xerox PARC|MIT|IBM Research
+tec|Which 1973 Xerox PARC computer pioneered the graphical user interface with a mouse?|Xerox Alto|Xerox Star|Dynabook|Apple Lisa
+tec|Who demonstrated the computer mouse publicly in the 1968 Mother of All Demos?|Douglas Engelbart|Ivan Sutherland|Alan Kay|Ted Nelson
+tec|In which year was the transistor invented at Bell Labs?|1947|1939|1951|1956
+tec|Which engineer co-founded Intel with Gordon Moore in 1968?|Robert Noyce|Andy Grove|Jack Kilby|William Shockley
+tec|Which pair designed the TCP/IP protocols?|Vint Cerf and Bob Kahn|Paul Baran and Donald Davies|Leonard Kleinrock and Larry Roberts|Jon Postel and Steve Crocker
+tec|On what date did ARPANET switch to TCP/IP in its so-called flag day?|1 January 1983|1 January 1975|29 October 1989|6 August 1991
+tec|Which US centre developed the Mosaic web browser in the early 1990s?|NCSA|CERN|MIT Media Lab|Bell Labs
+tec|In which year was the Bitcoin white paper published?|2008|2009|2010|2011
+tec|Which cipher was selected in 2000 by NIST as the Advanced Encryption Standard?|Rijndael|Serpent|Twofish|Blowfish
+tec|In which year did IBM's Deep Blue defeat Garry Kasparov in a six-game match?|1997|1996|1999|2002
+tec|What was the final score of the 2016 match between AlphaGo and Lee Sedol?|4-1 to AlphaGo|5-0 to AlphaGo|3-2 to AlphaGo|3-2 to Lee Sedol
+tec|What did the A in ARM originally stand for?|Acorn|Advanced|Apple|Amstrad
+nat|In which ocean trench is Challenger Deep located?|Mariana Trench|Tonga Trench|Java Trench|Puerto Rico Trench
+nat|Which species of tree includes the tallest known living individuals?|Coast redwood|Giant sequoia|Mountain ash|Douglas fir
+nat|Which tree species includes General Sherman, the largest known tree by volume?|Giant sequoia|Coast redwood|Kauri|Baobab
+nat|Which 1987 international treaty phased out ozone-depleting substances such as CFCs?|Montreal Protocol|Kyoto Protocol|Basel Convention|Paris Agreement
+nat|In which year was the Kyoto Protocol adopted?|1997|1992|2001|2009
+nat|The Ramsar Convention is an international treaty concerned with which type of habitat?|Wetlands|Tropical forests|Coral reefs|Mangroves only
+nat|Which bird is generally recognised as the fastest animal in a hunting dive?|Peregrine falcon|Golden eagle|Gyrfalcon|White-throated needletail
+nat|Which is the largest living species of penguin?|Emperor penguin|King penguin|Gentoo penguin|Adelie penguin
+nat|Which ocean current carries warm water across the North Atlantic towards western Europe?|Gulf Stream|Humboldt Current|Kuroshio Current|Benguela Current
+nat|Which lake contains the greatest volume of fresh water of any lake on Earth?|Lake Baikal|Lake Superior|Lake Tanganyika|Lake Victoria
+nat|Which Indian national park, established in 1936, was originally called Hailey National Park?|Jim Corbett National Park|Kaziranga National Park|Ranthambore National Park|Bandipur National Park
+nat|In which year was India's Project Tiger launched?|1973|1952|1969|1980
+nat|Which species was declared India's national aquatic animal in 2009?|Ganges river dolphin|Gharial|Olive ridley turtle|Dugong
+nat|Which plant produces the largest single flower in the world?|Rafflesia arnoldii|Titan arum|Giant water lily|Sunflower
+nat|Which tree genus is the traditional source of the antimalarial drug quinine?|Cinchona|Salix|Digitalis|Artemisia
+nat|Which living bird lays the largest egg?|Ostrich|Emu|Cassowary|Southern cassowary
+nat|Which continent has no native ant species?|Antarctica|Australia|South America|Europe
+nat|Which is the largest living reptile by length and mass?|Saltwater crocodile|Nile crocodile|Komodo dragon|Black caiman
+nat|Which author wrote the 1962 book Silent Spring?|Rachel Carson|Jane Goodall|Aldo Leopold|Edward O. Wilson
+nat|At which zoo did the last known captive thylacine die in 1936?|Beaumaris Zoo, Hobart|Taronga Zoo|Melbourne Zoo|London Zoo
+nat|On which island did the dodo live?|Mauritius|Madagascar|Rodrigues|Zanzibar
+nat|Atmospheric CO2 has been measured continuously since 1958 for the Keeling Curve at which observatory?|Mauna Loa|Mauna Kea|Cape Grim|Barrow
+nat|Which is the largest desert on Earth by area?|Antarctic Desert|Sahara|Arctic Desert|Gobi
+nat|Which is the largest coral reef system in the world?|Great Barrier Reef|Belize Barrier Reef|New Caledonia Barrier Reef|Red Sea Coral Reef
+foo|Roquefort cheese is made from the milk of which animal?|Sheep|Cow|Goat|Water buffalo
+foo|Which was the first Indian product to receive a Geographical Indication tag?|Darjeeling tea|Basmati rice|Mysore silk|Kangra tea
+foo|Saffron is the dried stigma of which plant?|Crocus sativus|Crocus vernus|Colchicum autumnale|Carthamus tinctorius
+foo|Black, green and white peppercorns all come from which plant?|Piper nigrum|Piper longum|Capsicum annuum|Schinus molle
+foo|Which French chef codified five mother sauces in Le Guide culinaire?|Auguste Escoffier|Marie-Antoine Careme|Paul Bocuse|Fernand Point
+foo|In which year was the first Michelin Guide published?|1900|1926|1936|1955
+foo|Which Spanish chef made elBulli in Roses world famous for molecular gastronomy?|Ferran Adria|Juan Mari Arzak|Martin Berasategui|Joan Roca
+foo|Which spirit is a clear brandy distilled from cherries?|Kirsch|Slivovitz|Calvados|Poire Williams
+foo|Tequila must be made from which plant?|Blue agave|Sotol|Maguey salmiana|Sisal
+foo|Which grape variety dominates the production of Cognac?|Ugni blanc|Chardonnay|Colombard|Folle blanche
+foo|Which Portuguese explorer reached Calicut in 1498 seeking spices?|Vasco da Gama|Pedro Alvares Cabral|Bartolomeu Dias|Afonso de Albuquerque
+foo|Nutmeg and mace come from the same tree, historically grown on the Banda Islands, now part of which country?|Indonesia|Malaysia|Philippines|Sri Lanka
+foo|Pesto genovese originates in which Italian region?|Liguria|Tuscany|Piedmont|Sicily
+foo|In which year did Kikunae Ikeda identify glutamate as the source of umami?|1908|1884|1925|1950
+foo|Pu-erh tea takes its name from and is traditionally produced in which Chinese province?|Yunnan|Fujian|Zhejiang|Sichuan
+foo|In which year did Wilbur Scoville devise his scale for measuring pungency of chillies?|1912|1892|1932|1955
+foo|Dom Perignon was a monk at which abbey in the Champagne region?|Hautvillers|Cluny|Clairvaux|Citeaux
+foo|Calvados is a brandy made mainly from which fruit?|Apples|Pears|Plums|Grapes
+foo|Earl Grey tea is flavoured with oil from which citrus fruit?|Bergamot|Yuzu|Citron|Seville orange
+nat|Which large cetacean is the heaviest animal known to have ever lived?|Blue whale|Fin whale|Sperm whale|Argentinosaurus
+sci|Which Indian physicist won the 1930 Nobel Prize in Physics for work on the scattering of light?|C. V. Raman|Satyendra Nath Bose|Meghnad Saha|K. S. Krishnan
+sci|Which SI-derived unit measures magnetic flux, as opposed to magnetic flux density?|Weber|Tesla|Henry|Gauss
+sci|Who in 2014 became the first woman to be awarded the Fields Medal?|Maryam Mirzakhani|Karen Uhlenbeck|Ingrid Daubechies|Olga Ladyzhenskaya
+sci|What is the fourth perfect number?|8128|496|8191|33550336
+sci|What is the atomic number of mendelevium?|101|100|102|103
+sci|Carl Bosch shared the 1931 Nobel Prize in Chemistry with which German chemist, for work on high-pressure methods?|Friedrich Bergius|Walther Nernst|Hermann Staudinger|Otto Hahn
+sci|Barbara McClintock won the 1983 Nobel Prize in Physiology or Medicine for discovering mobile genetic elements in which plant?|Maize|Wheat|Garden pea|Arabidopsis
+sci|Tu Youyou shared the 2015 Nobel Prize in Physiology or Medicine for isolating the antimalarial artemisinin from which plant?|Artemisia annua|Cinchona officinalis|Catharanthus roseus|Taxus brevifolia
+sci|Which Indian-born scientist shared the 1968 Nobel Prize in Physiology or Medicine for work interpreting the genetic code?|Har Gobind Khorana|Yellapragada Subbarow|G. N. Ramachandran|Jagadish Chandra Bose
+sci|Which two physicists carried out the 1909 gold-foil scattering experiments under Ernest Rutherford's direction?|Hans Geiger and Ernest Marsden|James Chadwick and Hans Geiger|Niels Bohr and Ernest Marsden|Frederick Soddy and Hans Geiger
+sci|The 1927 Davisson-Germer experiment, which scattered electrons from a nickel crystal, confirmed which hypothesis?|De Broglie's matter waves|Pauli's exclusion principle|Heisenberg's uncertainty principle|Bohr's correspondence principle
+sci|Atoms of which metal were used in the 1922 Stern-Gerlach experiment?|Silver|Sodium|Copper|Mercury
+sci|The candela, an SI base unit, measures which quantity?|Luminous intensity|Luminous flux|Illuminance|Radiant power
+sci|In metres per second, what is the exact defined speed of light in vacuum?|299792458|299729458|299792548|299279458
+sci|What did Danish seismologist Inge Lehmann's 1936 analysis of seismic waves reveal about the Earth?|A solid inner core|A liquid outer core|A low-velocity zone in the upper mantle|A boundary between crust and mantle
+sci|The largest known mass extinction, sometimes called the Great Dying, marks the end of which geological period?|Permian|Triassic|Devonian|Cretaceous
+sci|John Snow's 1854 investigation of cholera centred on a water pump on Broad Street in which London district?|Soho|Whitechapel|Lambeth|Southwark
+sci|Ignaz Semmelweis reduced puerperal fever in Vienna in the 1840s by insisting doctors wash their hands in a solution of what?|Chlorinated lime|Carbolic acid|Mercuric chloride|Tincture of iodine
+sci|Barry Marshall and Robin Warren won the 2005 Nobel Prize in Physiology or Medicine for showing that Helicobacter pylori causes what?|Peptic ulcer disease|Crohn's disease|Coeliac disease|Chronic pancreatitis
+sci|Which two men shared the 1923 Nobel Prize in Physiology or Medicine for the discovery of insulin?|Frederick Banting and John Macleod|Frederick Banting and Charles Best|Charles Best and James Collip|John Macleod and James Collip
+sci|Which mathematician declined the Fields Medal awarded to him in 2006?|Grigori Perelman|Terence Tao|Andrei Okounkov|Wendelin Werner
+sci|Of which Cambridge college was Srinivasa Ramanujan elected a Fellow in 1918?|Trinity College|St John's College|King's College|Christ's College
+sci|Which constant, approximately 0.5772, is the limiting difference between the harmonic series and the natural logarithm?|Euler-Mascheroni constant|Apery's constant|Catalan's constant|Khinchin's constant
+sci|Which quark was discovered at Fermilab in 1995 by the CDF and D0 collaborations?|Top|Bottom|Charm|Strange
+sci|Who discovered the positron in cosmic-ray cloud chamber photographs in 1932?|Carl Anderson|Patrick Blackett|Paul Dirac|Robert Millikan
+sci|What is the SI unit of absorbed dose of ionising radiation?|Gray|Sievert|Becquerel|Coulomb per kilogram
+sci|In 1962 Neil Bartlett made the first compound of a noble gas by reacting platinum hexafluoride with which gas?|Xenon|Radon|Krypton|Argon
+sci|Which metal has the highest melting point of all metals?|Tungsten|Rhenium|Osmium|Tantalum
+sci|Dan Shechtman won the 2011 Nobel Prize in Chemistry for discovering what, first seen in an aluminium-manganese alloy?|Quasicrystals|Fullerenes|Metallic glasses|Carbon nanotubes
+sci|Venkatraman Ramakrishnan shared the 2009 Nobel Prize in Chemistry for studies of the structure and function of which cellular machine?|The ribosome|The proteasome|The spliceosome|The nucleosome
+sci|Which bacterium was the subject of the first complete genome sequence of a free-living organism, published in 1995?|Haemophilus influenzae|Escherichia coli|Helicobacter pylori|Bacillus subtilis
+sci|The thermostable DNA polymerase Taq, used in PCR, takes its name from which bacterium?|Thermus aquaticus|Thermotoga maritima|Escherichia coli|Deinococcus radiodurans
+sci|Which four-carbon compound condenses with acetyl-CoA to begin the citric acid cycle?|Oxaloacetate|Succinate|Fumarate|Malonate
+sci|Which molecule is the natural inducer of the E. coli lac operon, binding the repressor?|Allolactose|Galactose|Glucose-6-phosphate|Cyclic AMP
+sci|Who published the 1665 book Micrographia, containing detailed microscope drawings and the term cell?|Robert Hooke|Antonie van Leeuwenhoek|Marcello Malpighi|Robert Boyle
+sci|Which Indian scientist invented the crescograph to measure minute plant growth?|Jagadish Chandra Bose|C. V. Raman|Birbal Sahni|P. C. Ray
+sci|Which Indian astrophysicist formulated a 1920 equation describing ionisation states of gases in stellar atmospheres?|Meghnad Saha|Homi Bhabha|Subrahmanyan Chandrasekhar|Vikram Sarabhai
+sci|To which physicist did Satyendra Nath Bose send his 1924 paper on Planck's law, which that physicist then translated into German?|Albert Einstein|Max Planck|Paul Ehrenfest|Niels Bohr
+sci|Which scientist won unshared Nobel Prizes in Chemistry in 1954 and Peace in 1962?|Linus Pauling|Marie Curie|Frederick Sanger|Joseph Rotblat
+sci|Which physicist won the Nobel Prize in Physics twice, for the transistor and for the theory of superconductivity?|John Bardeen|William Shockley|Walter Brattain|Leon Cooper
+sci|The gas mixture in the 1952 Miller-Urey experiment contained methane, ammonia, hydrogen and what else?|Water vapour|Carbon dioxide|Nitrogen|Hydrogen sulfide
+spa|The Chandrasekhar limit for a non-rotating white dwarf is approximately how many solar masses?|1.4|0.9|2.0|3.0
+spa|On what date in 2023 did the Chandrayaan-3 lander Vikram touch down near the lunar south pole?|23 August|14 July|30 August|6 September
+spa|On what date in 2014 did India's Mars Orbiter Mission enter orbit around Mars?|24 September|28 October|24 August|5 November
+spa|India's first satellite, Aryabhata, was launched in 1975 on a rocket from the territory of which country?|Soviet Union|United States|France|Japan
+spa|Which spacecraft flew past Neptune in August 1989?|Voyager 2|Voyager 1|Pioneer 11|Galileo
+spa|In which year did the Huygens probe land on Titan?|2005|2004|2006|2008
+spa|Which comet was encountered by ESA's Giotto spacecraft in March 1986?|Halley|Grigg-Skjellerup|Hale-Bopp|Churyumov-Gerasimenko
+spa|Rosetta and its lander Philae studied which comet?|67P/Churyumov-Gerasimenko|81P/Wild|9P/Tempel|103P/Hartley
+spa|What is the diameter of the Hubble Space Telescope's primary mirror?|2.4 metres|2.0 metres|3.0 metres|1.8 metres
+spa|The James Webb Space Telescope's primary mirror is made of how many hexagonal segments?|18|12|24|36
+spa|ESA's Gaia astrometry spacecraft was placed in orbit around which point?|Sun-Earth L2|Sun-Earth L1|Sun-Earth L4|Geostationary orbit
+spa|Which trio shared the 2011 Nobel Prize in Physics for the accelerating expansion of the Universe?|Saul Perlmutter, Brian Schmidt and Adam Riess|Saul Perlmutter, Adam Riess and Wendy Freedman|Brian Schmidt, Adam Riess and Robert Kirshner|Saul Perlmutter, Brian Schmidt and Allan Sandage
+spa|Reinhard Genzel and Andrea Ghez shared the 2020 Nobel Prize in Physics for tracking stellar orbits around which object?|Sagittarius A*|Cygnus X-1|M87*|Sagittarius B2
+spa|Which Indian astrophysicist worked with Fred Hoyle on the Hoyle-Narlikar theory of gravity?|Jayant Narlikar|Subrahmanyan Chandrasekhar|Vainu Bappu|Govind Swarup
+spa|Which moon of Saturn did Cassini find venting water-ice plumes from its south polar region in 2005?|Enceladus|Titan|Mimas|Dione
+spa|Who discovered the moons Phobos and Deimos in 1877?|Asaph Hall|Giovanni Schiaparelli|William Herschel|Percival Lowell
+spa|Which Kuiper belt object did New Horizons fly past on 1 January 2019?|Arrokoth|Eris|Makemake|Sedna
+spa|Which Apollo mission carried the first Lunar Roving Vehicle?|Apollo 15|Apollo 14|Apollo 16|Apollo 17
+spa|The Ulysses solar probe used a gravity assist from which planet to leave the ecliptic plane?|Jupiter|Venus|Saturn|Mars
+spa|The Giant Metrewave Radio Telescope near Pune consists of how many 45-metre dishes?|30|27|28|32
+spa|Henrietta Leavitt's period-luminosity relation for Cepheids was derived from variable stars in which galaxy?|Small Magellanic Cloud|Large Magellanic Cloud|Andromeda Galaxy|Triangulum Galaxy
+spa|Whose 1925 doctoral thesis concluded that hydrogen is by far the most abundant element in stars?|Cecilia Payne|Annie Jump Cannon|Williamina Fleming|Antonia Maury
+spa|Michel Mayor and Didier Queloz announced the discovery of an exoplanet around which Sun-like star in 1995?|51 Pegasi|55 Cancri|Epsilon Eridani|61 Cygni
+spo|At which ground did Brian Lara score his unbeaten 400 against England in 2004?|Antigua Recreation Ground, St John's|Kensington Oval, Bridgetown|Sabina Park, Kingston|Queen's Park Oval, Port of Spain
+spo|Kapil Dev's unbeaten 175 against Zimbabwe at the 1983 World Cup was played at which English ground?|Nevill Ground, Tunbridge Wells|Headingley|Trent Bridge|Old Trafford
+spo|Jim Laker took 19 wickets in a Test against Australia in 1956 at which ground?|Old Trafford|The Oval|Headingley|Lord's
+spo|How many Test wickets did Muttiah Muralitharan finish his career with?|800|708|691|619
+spo|How many runs did Don Bradman need in his final Test innings at The Oval in 1948 to finish his Test career with an average of exactly 100?|4|2|6|10
+spo|Under the 2022 revision of the Laws of Cricket, a 'Mankad' is classified as which mode of dismissal?|Run out|Stumped|Obstructing the field|Hit wicket
+spo|Who took the catch at short fine leg off Misbah-ul-Haq to win the 2007 World Twenty20 final for India, with Joginder Sharma having bowled the last over?|S. Sreesanth|Irfan Pathan|Harbhajan Singh|Yuvraj Singh
+spo|England's 498 for 4 in 2022, then the highest total in men's ODIs, was scored against which opponents?|Netherlands|Pakistan|Australia|Ireland
+spo|Sachin Tendulkar's 200 not out, the first double century in men's ODIs, was scored in 2010 at which city?|Gwalior|Indore|Nagpur|Mohali
+spo|With how many Test wickets did Kapil Dev retire, having passed Richard Hadlee's record of 431?|434|431|419|452
+spo|The Ashes legend began after Australia's 1882 victory at which ground?|The Oval|Lord's|Old Trafford|Trent Bridge
+spo|Who captained England during the 1932-33 Bodyline series?|Douglas Jardine|Percy Chapman|Gubby Allen|Wally Hammond
+spo|Which Indian ground hosted the 1986 Test against Australia that ended in only the second tie in Test history?|MA Chidambaram Stadium, Chennai|Eden Gardens, Kolkata|Wankhede Stadium, Mumbai|Feroz Shah Kotla, Delhi
+spo|At Eden Gardens in 2001, V.V.S. Laxman scored what score in the Test India won after following on against Australia?|281|271|291|250
+spo|Who captained India to their first Test series win in England, in 1971?|Ajit Wadekar|Mansur Ali Khan Pataudi|Bishan Singh Bedi|Sunil Gavaskar
+spo|Which player scored the winning goal for Uruguay against Brazil in the 1950 World Cup decider at the Maracana?|Alcides Ghiggia|Juan Alberto Schiaffino|Obdulio Varela|Oscar Miguez
+spo|Who coached West Germany to their 3-2 victory over Hungary in the 1954 World Cup final?|Sepp Herberger|Helmut Schon|Gusztav Sebes|Udo Lattek
+spo|Which side did Real Madrid defeat in the first European Cup final in 1956?|Stade de Reims|Fiorentina|Hibernian|Rapid Vienna
+spo|In which year did football's laws first stop goalkeepers handling deliberate back-passes from teammates' feet?|1992|1990|1994|1996
+spo|Who captained Brazil's 1970 World Cup winners and scored the fourth goal in the final against Italy?|Carlos Alberto Torres|Pele|Gerson|Tostao
+spo|Denmark won Euro 1992 after being late replacements for which disqualified nation?|Yugoslavia|Romania|Poland|Czechoslovakia
+spo|Who scored the only goal of the Euro 2004 final as Greece beat Portugal 1-0 in Lisbon?|Angelos Charisteas|Zisis Vryzas|Traianos Dellas|Theodoros Zagorakis
+spo|Arsenal's unbeaten 2003-04 Premier League season included how many drawn matches?|12|10|14|8
+spo|How many goals did Miroslav Klose score across his four World Cup finals tournaments, 2002 to 2014?|16|15|14|13
+spo|Which two sides' 1-0 result at the 1982 World Cup prompted FIFA to play final group games simultaneously in later tournaments?|West Germany and Austria|Argentina and Brazil|Italy and Cameroon|Spain and Northern Ireland
+spo|What distance did Bob Beamon jump to win the long jump at the 1968 Mexico City Olympics?|8.90 metres|8.95 metres|8.84 metres|8.79 metres
+spo|What is Usain Bolt's world record time for the men's 200 metres?|19.19 seconds|19.30 seconds|19.32 seconds|19.10 seconds
+spo|The marathon's distance of 26 miles 385 yards originated from the course at which Olympic Games?|1908 London|1896 Athens|1900 Paris|1912 Stockholm
+spo|At which Olympics did Abebe Bikila win the marathon running barefoot?|Rome 1960|Tokyo 1964|Melbourne 1956|Mexico City 1968
+spo|On which apparatus did Nadia Comaneci score the first perfect 10 in Olympic gymnastics in 1976?|Uneven bars|Balance beam|Floor exercise|Vault
+spo|How many Olympic gold medals did Michael Phelps win in his career?|23|22|21|25
+spo|Which city hosted the 1920 Summer Olympics?|Antwerp|Stockholm|Paris|Amsterdam
+spo|Emil Zatopek won the 5000 metres, 10000 metres and marathon at the Olympics held in which city?|Helsinki|London|Melbourne|Berlin
+spo|Who was the first pole vaulter to clear 6.00 metres?|Sergey Bubka|Renaud Lavillenie|Thierry Vigneron|Bob Seagren
+spo|Where did Milkha Singh finish in the 400 metres final at the 1960 Rome Olympics?|Fourth|Third|Fifth|Sixth
+spo|Who completed the men's tennis calendar Grand Slam in 1969?|Rod Laver|Ken Rosewall|John Newcombe|Roy Emerson
+spo|What was the score of the final set in the 2010 Wimbledon first-round match between John Isner and Nicolas Mahut?|70-68|68-66|72-70|65-63
+spo|In which year did Steffi Graf win all four Grand Slam singles titles and Olympic gold?|1988|1987|1989|1990
+spo|Who ended Bjorn Borg's run of five consecutive Wimbledon titles in the 1981 final?|John McEnroe|Jimmy Connors|Ivan Lendl|Vitas Gerulaitis
+spo|At which course did Tiger Woods win the 2000 US Open by 15 strokes?|Pebble Beach|St Andrews|Augusta National|Bethpage Black
+spo|Who in 1961 became the first non-American winner of the Masters?|Gary Player|Seve Ballesteros|Bernhard Langer|Sandy Lyle
+spo|Who won the 1976 Formula One World Championship by a single point over Niki Lauda?|James Hunt|Mario Andretti|Emerson Fittipaldi|Jody Scheckter
+spo|At which Imola corner did Ayrton Senna crash fatally in 1994?|Tamburello|Tosa|Acque Minerali|Variante Alta
+spo|Who is the only Formula One driver to have been awarded the World Championship posthumously?|Jochen Rindt|Wolfgang von Trips|Ronnie Peterson|Peter Collins
+spo|In which round did Muhammad Ali knock out George Foreman in the 1974 Rumble in the Jungle?|Eighth|Fifth|Seventh|Tenth
+spo|With how many wins did Rocky Marciano retire as an undefeated heavyweight champion?|49|50|47|56
+spo|In which Pennsylvania town did Wilt Chamberlain score 100 points in an NBA game in 1962?|Hershey|Philadelphia|Camden|Allentown
+spo|Which NBA franchise won 11 championships in 13 seasons between 1957 and 1969?|Boston Celtics|Minneapolis Lakers|New York Knicks|Philadelphia Warriors
+spo|At which Olympic Games did India win the last of its six consecutive men's hockey gold medals?|1956 Melbourne|1952 Helsinki|1960 Rome|1964 Tokyo
+spo|In which city did India win the 1975 Hockey World Cup, beating Pakistan 2-1 in the final?|Kuala Lumpur|Amsterdam|Buenos Aires|Lahore
+spo|India beat host nation Germany by what score in the 1936 Berlin Olympic hockey final?|8-1|6-1|7-1|4-1
+spo|Who became India's first chess Grandmaster in 1988?|Viswanathan Anand|Dibyendu Barua|Manuel Aaron|Pentala Harikrishna
+spo|Whom did D Gukesh defeat to become world chess champion in December 2024?|Ding Liren|Ian Nepomniachtchi|Fabiano Caruana|Magnus Carlsen
+spo|Which Indian won the All England Open badminton title in 2001?|Pullela Gopichand|Prakash Padukone|Chetan Anand|Kidambi Srikanth
+spo|In which city did P. V. Sindhu win the 2019 World Championships singles gold?|Basel|Nanjing|Glasgow|Jakarta
+spo|In which event did Abhinav Bindra win India's first individual Olympic gold in 2008?|10 metre air rifle|50 metre rifle three positions|10 metre air pistol|Double trap
+spo|What was the winning distance of Neeraj Chopra's javelin throw at the Tokyo Olympics?|87.58 metres|86.67 metres|88.17 metres|89.94 metres
+spo|How many world amateur boxing championship titles did Mary Kom win?|Six|Five|Seven|Eight
+geo|What is the largest ocean on Earth?|Pacific Ocean|Atlantic Ocean|Indian Ocean|Arctic Ocean
+geo|Which is the largest hot desert in the world?|Sahara|Gobi|Kalahari|Arabian Desert
+geo|What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth
+geo|What is the currency of the United Kingdom?|Pound sterling|Euro|Dollar|Franc
+geo|In which country are the famous pyramids of Giza?|Egypt|Mexico|Sudan|Iraq
+geo|What is the capital of Canada?|Ottawa|Toronto|Vancouver|Montreal
+geo|Which is the largest country in the world by area?|Russia|Canada|China|United States
+geo|On which continent is the Sahara Desert?|Africa|Asia|Australia|South America
+geo|What is the capital of Brazil?|Brasilia|Rio de Janeiro|Sao Paulo|Buenos Aires
+geo|Which is the highest mountain above sea level in the world?|Mount Everest|K2|Kilimanjaro|Mont Blanc
+geo|Which European country is shaped like a boot?|Italy|Spain|Greece|Portugal
+geo|Cairo, a city on the River Nile, is the capital of which country?|Egypt|Libya|Tunisia|Algeria
+geo|Which is the longest river in Africa?|Nile|Congo|Niger|Zambezi
+ind|Which is the longest river in India?|Ganga|Yamuna|Godavari|Narmada
+ind|Who wrote Jana Gana Mana, the national anthem of India?|Rabindranath Tagore|Bankim Chandra Chatterjee|Sarojini Naidu|Subramania Bharati
+ind|The name Punjab means the land of how many rivers?|Five|Three|Seven|Four
+ind|Which Indian city is known as the Pink City?|Jaipur|Jodhpur|Udaipur|Agra
+ind|Who was the first Prime Minister of independent India?|Jawaharlal Nehru|Mahatma Gandhi|Sardar Vallabhbhai Patel|Rajendra Prasad
+ind|Which is the highest mountain peak in India?|Kangchenjunga|Nanda Devi|Mount Everest|K2
+ind|Which festival is known as the Festival of Lights?|Diwali|Holi|Eid|Pongal
+ind|Which is the largest Indian state by area?|Rajasthan|Madhya Pradesh|Maharashtra|Uttar Pradesh
+ind|In which Indian city is the Taj Mahal located?|Agra|Delhi|Lucknow|Jaipur
+ind|Which ocean lies to the south of India?|Indian Ocean|Pacific Ocean|Atlantic Ocean|Arctic Ocean
+ind|Which is the most populous country in the world?|India|China|United States|Indonesia
+ind|Which Indian city is nicknamed the City of Joy?|Kolkata|Mumbai|Chennai|Varanasi
+ind|On which date is Republic Day celebrated in India?|26 January|15 August|2 October|14 November
+ind|The Gateway of India is a famous monument in which city?|Mumbai|Delhi|Kolkata|Chennai
+ind|Which Indian state is famous for its backwaters and houseboats?|Kerala|Rajasthan|Punjab|Bihar
+ind|Who is known as the Father of the Nation in India?|Mahatma Gandhi|Jawaharlal Nehru|Subhas Chandra Bose|Bhagat Singh
+ind|Which freedom fighter and poet was known as the Nightingale of India?|Sarojini Naidu|Indira Gandhi|Annie Besant|Kasturba Gandhi
+ind|Which self-taught Indian mathematician is famous for his work in number theory?|Srinivasa Ramanujan|C. V. Raman|Homi Bhabha|Satyendra Nath Bose
+ind|What is the capital of India?|New Delhi|Mumbai|Kolkata|Chennai
+sci|How many bones are there in an adult human body?|206|106|306|256
+sci|Which chemical element has the symbol Au?|Gold|Silver|Copper|Aluminium
+sci|What does the heart pump around the human body?|Blood|Air|Lymph|Bile
+sci|At what temperature does pure water boil at sea level?|100 degrees Celsius|90 degrees Celsius|120 degrees Celsius|80 degrees Celsius
+sci|What do plant roots mainly absorb from the soil?|Water and minerals|Sunlight|Carbon dioxide|Sugar
+sci|What is the hardest natural substance?|Diamond|Gold|Quartz|Iron
+sci|Which vitamin does the body make when skin is exposed to sunlight?|Vitamin D|Vitamin C|Vitamin B12|Vitamin K
+sci|What process do plants use to make food using sunlight?|Photosynthesis|Respiration|Digestion|Fermentation
+sci|At what temperature does pure water freeze at normal pressure?|0 degrees Celsius|4 degrees Celsius|minus 10 degrees Celsius|32 degrees Celsius
+sci|Which gas is the most abundant in the atmosphere of Earth?|Nitrogen|Oxygen|Carbon dioxide|Hydrogen
+sci|What is the smallest prime number?|2|1|3|0
+sci|Which part of the cell is known as its powerhouse?|Mitochondria|Nucleus|Ribosome|Chloroplast
+sci|Which metal is liquid at room temperature?|Mercury|Sodium|Tin|Copper
+sci|Which blood cells carry oxygen around the body?|Red blood cells|White blood cells|Platelets|Neurons
+sci|What is the chemical formula of water?|H2O|CO2|O2|NaCl
+sci|How many colours are traditionally counted in a rainbow?|7|5|6|8
+sci|Which element has the chemical symbol Na?|Sodium|Nitrogen|Nickel|Neon
+spa|Which planet is closest to the Sun?|Mercury|Venus|Mars|Earth
+spa|Which is the largest planet in our Solar System?|Jupiter|Saturn|Neptune|Uranus
+spa|Who was the first person to walk on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|Michael Collins
+spa|Who was the first woman in space?|Valentina Tereshkova|Sally Ride|Kalpana Chawla|Sunita Williams
+spa|The Chandrayaan missions of ISRO were sent to explore which celestial body?|The Moon|Mars|The Sun|Venus
+spa|Which star is closest to the Earth?|The Sun|Proxima Centauri|Sirius|Polaris
+spa|Which planet is best known for its bright and prominent rings?|Saturn|Mars|Venus|Mercury
+spa|What is the name of the natural satellite of Earth?|The Moon|Phobos|Titan|Europa
+spa|Who was the first human to travel into space?|Yuri Gagarin|Neil Armstrong|Alan Shepard|Buzz Aldrin
+spa|What is the name of the galaxy that contains our Solar System?|Milky Way|Andromeda|Triangulum|Whirlpool
+spa|How many planets are there in our Solar System?|8|9|7|10
+spa|Who was the first Indian citizen to travel into space?|Rakesh Sharma|Kalpana Chawla|Vikram Sarabhai|Sunita Williams
+tec|What does CPU stand for in a computer?|Central Processing Unit|Central Program Utility|Computer Personal Unit|Core Processing Utility
+tec|What does HTML stand for?|HyperText Markup Language|High Tech Machine Language|HyperText Making Language|Home Tool Markup Language
+tec|Who co-founded Microsoft with Paul Allen?|Bill Gates|Steve Jobs|Elon Musk|Mark Zuckerberg
+tec|What does USB stand for?|Universal Serial Bus|Universal System Base|United Serial Box|Unified Storage Bus
+tec|What does RAM stand for in computing?|Random Access Memory|Read Active Memory|Rapid Access Module|Run Application Memory
+tec|Which company develops the Android operating system?|Google|Apple|Microsoft|Intel
+tec|Which English mathematician designed the Analytical Engine, an early idea for a computer?|Charles Babbage|Alan Turing|Bill Gates|Thomas Edison
+tec|Who invented the World Wide Web?|Tim Berners-Lee|Bill Gates|Steve Jobs|Vint Cerf
+spo|Which country hosted the first modern Olympic Games in 1896?|Greece|France|Italy|United Kingdom
+spo|Birdie and eagle are scoring terms in which sport?|Golf|Badminton|Archery|Baseball
+spo|Which team won the first Cricket World Cup in 1975?|West Indies|Australia|England|India
+spo|Which Indian batsman is known as the Master Blaster?|Sachin Tendulkar|Virat Kohli|MS Dhoni|Sunil Gavaskar
+spo|Which country won the 2022 FIFA World Cup in Qatar?|Argentina|France|Brazil|Croatia
+spo|A shuttlecock is used in which sport?|Badminton|Tennis|Squash|Table tennis
+spo|What is the distance of a full marathon?|42.195 kilometres|21.1 kilometres|30 kilometres|50 kilometres
+spo|Which country won the 2011 Cricket World Cup by beating Sri Lanka in the final?|India|Pakistan|Australia|South Africa
+his|In which year did India gain independence?|1947|1950|1942|1930
+his|Who was the first President of the United States?|George Washington|Abraham Lincoln|Thomas Jefferson|John Adams
+his|Which ancient civilisation built Machu Picchu?|Inca|Aztec|Maya|Roman
+his|The Renaissance began in which country?|Italy|France|England|Spain
+his|Which Mauryan emperor adopted Buddhism after the Kalinga War?|Ashoka|Chandragupta Maurya|Akbar|Harsha
+his|Which monument did Mughal emperor Shah Jahan build in memory of his wife Mumtaz Mahal?|Taj Mahal|Qutub Minar|Gateway of India|Charminar
+his|What language did the people of ancient Rome speak?|Latin|Greek|Sanskrit|Arabic
+his|Who developed the theory of relativity?|Albert Einstein|Isaac Newton|Galileo Galilei|Stephen Hawking
+his|Who discovered the antibiotic penicillin?|Alexander Fleming|Louis Pasteur|Edward Jenner|Joseph Lister
+his|Who was the first woman to win a Nobel Prize?|Marie Curie|Mother Teresa|Florence Nightingale|Rosalind Franklin
+his|In which year did World War II end?|1945|1918|1939|1950
+his|In which year did Christopher Columbus first reach the Americas?|1492|1415|1520|1607
+his|In which year did the Berlin Wall fall?|1989|1961|1975|1991
+his|In which year did the French Revolution begin?|1789|1689|1815|1848
+his|In which year did the ship Titanic sink?|1912|1905|1921|1898
+lit|Who is traditionally credited with writing the Iliad and the Odyssey?|Homer|Virgil|Sophocles|Plato
+lit|Who wrote the play Romeo and Juliet?|William Shakespeare|Charles Dickens|Christopher Marlowe|Jane Austen
+lit|Who painted The Starry Night?|Vincent van Gogh|Claude Monet|Pablo Picasso|Salvador Dali
+lit|Who wrote The Jungle Book?|Rudyard Kipling|Charles Dickens|Mark Twain|Lewis Carroll
+lit|How many keys does a standard piano have?|88|76|66|100
+lit|In which city is the Louvre museum located?|Paris|London|Rome|Madrid
+lit|Who painted the ceiling of the Sistine Chapel?|Michelangelo|Leonardo da Vinci|Raphael|Donatello
+lit|Who wrote the novel Pride and Prejudice?|Jane Austen|Emily Bronte|Charlotte Bronte|Mary Shelley
+lit|Who wrote The Lord of the Rings?|J. R. R. Tolkien|C. S. Lewis|George R. R. Martin|Roald Dahl
+lit|R. K. Narayan set many of his stories in which fictional town?|Malgudi|Mayapur|Shantipur|Devgarh
+lit|How many strings does a standard guitar have?|6|4|8|12
+lit|Kathakali is a classical dance form from which Indian state?|Kerala|Tamil Nadu|Odisha|Gujarat
+vis|[flag v:#009246,#fff,#CE2B37]Which country's flag is shown?|Italy|Hungary|Iran|Madagascar
+vis|[flag v:#169B62,#fff,#FF883E]Which country's flag is shown?|Ireland|Ivory Coast|Nigeria|Italy
+vis|[flag v:#F77F00,#fff,#009E60]Which country's flag is shown?|Ivory Coast|Ireland|Niger|Italy
+vis|[flag v:#000,#FAE042,#ED2939]Which country's flag is shown?|Belgium|Germany|Lithuania|Uganda
+vis|[flag h:#000,#DD0000,#FFCE00]Which country's flag is shown?|Germany|Belgium|Estonia|Armenia
+vis|[flag h:#AE1C28,#fff,#21468B]Which country's flag is shown?|Netherlands|Luxembourg|Russia|Slovakia
+vis|[flag h:#EF3340,#fff,#00A3E0]Which country's flag is shown?|Luxembourg|Netherlands|Russia|Slovakia
+vis|[flag h:#fff,#DC143C]Which country's flag is shown?|Poland|Indonesia|Austria|Latvia
+vis|[flag h:#0057B7,#FFD700]Which country's flag is shown?|Ukraine|Sweden|Kazakhstan|Mauritius
+vis|[flag h:#ED2939,#fff,#ED2939]Which country's flag is shown?|Austria|Peru|Poland|Lebanon
+vis|[flag h:#0072CE,#000,#fff]Which country's flag is shown?|Estonia|Sierra Leone|Honduras|Uruguay
+vis|[flag h:#CE2939,#fff,#477050]Which country's flag is shown?|Hungary|Bulgaria|Iran|Madagascar
+vis|[flag h:#fff,#00966E,#D62612]Which country's flag is shown?|Bulgaria|Hungary|Tajikistan|Madagascar
+vis|[flag h:#FDB913,#006A44,#C1272D]Which country's flag is shown?|Lithuania|Bolivia|Ghana|Mali
+vis|[flag h:#FCD116*2,#003893,#CE1126]Which country's flag is shown (no emblem)?|Colombia|Ecuador|Venezuela|Romania
+vis|[flag h:#009E60,#FCD116,#3A75C4]Which country's flag is shown?|Gabon|Sierra Leone|Bolivia|Bulgaria
+vis|[flag h:#D90012,#0033A0,#F2A800]Which country's flag is shown?|Armenia|Bolivia|Lithuania|Colombia
+vis|[flag d:#006A4E,#F42A41,.45]Which country's flag is shown?|Bangladesh|Japan|Palau|Greenland
+vis|[flag d:#4AADD6,#FFDE00,.45]Which country's flag is shown?|Palau|Bangladesh|Micronesia|Japan
+vis|[flag n:#BA0C2F,#fff,#00205B]Which country's flag is shown?|Norway|Denmark|Iceland|Finland
+vis|[flag n:#02529C,#fff,#DC1E35]Which country's flag is shown?|Iceland|Norway|Sweden|Finland
+vis|[flag n:#fff,#003580]Which country's flag is shown?|Finland|Sweden|Greece|Israel
+vis|[sky orion]Which constellation is shown?|Orion|Taurus|Gemini|Canis Major
+vis|[sky dipper]Which constellation contains this asterism, known in Britain as the Plough?|Ursa Major|Bootes|Draco|Cassiopeia
+vis|[sky cassiopeia]Which constellation is shown?|Cassiopeia|Cepheus|Perseus|Andromeda
+vis|[sky crux]Which constellation is shown?|Crux|Cygnus|Lyra|Aquila
+vis|[sky cygnus]Which constellation is shown?|Cygnus|Crux|Lyra|Aquila
+aud|[audio 90;60:1 67:2]Which interval is played (ascending)?|Perfect fifth|Perfect fourth|Major sixth|Minor sixth
+aud|[audio 90;60:1 66:2]Which interval is played (ascending)?|Tritone|Perfect fourth|Perfect fifth|Major third
+aud|[audio 90;60:1 68:2]Which interval is played (ascending)?|Minor sixth|Major sixth|Perfect fifth|Minor seventh
+aud|[audio 90;60:1 71:2]Which interval is played (ascending)?|Major seventh|Minor seventh|Octave|Major sixth
+aud|[audio 90;62:1 65:2]Which interval is played (ascending)?|Minor third|Major second|Major third|Perfect fourth
+aud|[audio 90;69:1 60:2]Which interval is played (descending)?|Major sixth|Minor seventh|Perfect fifth|Minor sixth
+aud|[audio 70;60+63+66:4]Which chord quality is played?|Diminished triad|Minor triad|Augmented triad|Suspended fourth
+aud|[audio 70;60+64+68:4]Which chord quality is played?|Augmented triad|Major triad|Diminished triad|Minor triad
+aud|[audio 70;60+64+67+70:4]Which chord is played?|Dominant seventh|Major seventh|Minor seventh|Diminished seventh
+aud|[audio 70;60+64+67+71:4]Which chord is played?|Major seventh|Dominant seventh|Minor seventh|Augmented triad
+aud|[audio 70;60+63+66+70:4]Which chord is played?|Half-diminished seventh|Minor seventh|Dominant seventh|Fully diminished seventh
+aud|[audio 170;62:1 64:1 65:1 67:1 69:1 71:1 72:1 74:1]Which mode or scale is played (ascending)?|Dorian|Phrygian|Mixolydian|Natural minor
+aud|[audio 170;64:1 65:1 67:1 69:1 71:1 72:1 74:1 76:1]Which mode or scale is played (ascending)?|Phrygian|Dorian|Locrian|Natural minor
+aud|[audio 170;65:1 67:1 69:1 71:1 72:1 74:1 76:1 77:1]Which mode or scale is played (ascending)?|Lydian|Ionian|Mixolydian|Dorian
+aud|[audio 170;60:1 62:1 64:1 66:1 68:1 70:1 72:1]Which scale is played (ascending)?|Whole-tone scale|Chromatic scale|Lydian mode|Octatonic scale
+aud|[audio 170;57:1 59:1 60:1 62:1 64:1 65:1 68:1 69:1]Which scale is played (ascending)?|Harmonic minor|Melodic minor|Natural minor|Phrygian dominant
+aud|[audio 80;60+64+67:2 65+69+72:2 67+71+74:2 60+64+67:4]What type of cadence closes this phrase?|Perfect cadence|Plagal cadence|Interrupted cadence|Imperfect cadence
+aud|[audio 80;60+64+67:2 65+69+72:2 67+71+74:2 69+72+76:4]What type of cadence closes this phrase?|Interrupted cadence|Perfect cadence|Plagal cadence|Imperfect cadence
+aud|[audio 80;60+64+67:2 67+71+74:2 65+69+72:2 60+64+67:4]What type of cadence closes this phrase?|Plagal cadence|Perfect cadence|Interrupted cadence|Imperfect cadence
+aud|[audio 80;60+64+67:2 65+69+72:2 67+71+74:4]What type of cadence closes this phrase?|Imperfect (half) cadence|Perfect cadence|Plagal cadence|Interrupted cadence
+aud|[audio 120;64:1 64:1 65:1 67:1 67:1 65:1 64:1 62:1 60:1 60:1 62:1 64:1 64:1.5 62:.5 62:2]Which composer wrote this melody?|Beethoven|Haydn|Schubert|Brahms
+aud|[audio 130;76:.5 75:.5 76:.5 75:.5 76:.5 71:.5 74:.5 72:.5 69:2]Which piece opens with this theme?|Fur Elise|Clair de lune|Gymnopedie No. 1|Moonlight Sonata
+aud|[audio 108;67:.5 67:.5 67:.5 63:3 65:.5 65:.5 65:.5 62:3]Which symphony opens with this motif?|Beethoven's Fifth|Mozart's Fortieth|Schubert's Unfinished|Dvorak's New World
+aud|[audio 70;62:1 57:1 59:1 54:1 55:1 50:1 55:1 57:1]This eight-note ground bass underpins which Baroque work?|Pachelbel's Canon|Bach's Air on the G String|Vivaldi's Spring|Handel's Water Music
+aud|[audio 110;81:.25 79:.25 81:1.5 79:.25 77:.25 76:.25 74:.25 73:1 74:2]Which organ work opens with this figure?|Toccata and Fugue in D minor|Passacaglia in C minor|Canon in D|Ave Maria
+`;
 
-            <div id="bestScoreDisplay" class="best-score-badge">Best Score: 0 / 10</div>
+// Parse once into objects, and index by topic (a hash map) so lookups never scan the whole bank.
+// A question may start with a media tag:  [flag ...]  [sky name]  [audio bpm;notes]  - it is split off into q.m
+const BANK = RAW.trim().split('\n').map((l, id) => {
+  const [t, text, a, ...w] = l.split('|'), mm = /^\[(\w+) ([^\]]*)\]/.exec(text);
+  return { id, t, q: mm ? text.slice(mm[0].length) : text, m: mm && { k: mm[1], s: mm[2] }, a, o: [a, ...w] };
+});
+const BY = {};
+BANK.forEach(q => (BY[q.t] = BY[q.t] || []).push(q));
 
-            <p>
-                Test your General Knowledge with <strong>10 questions</strong>
-                selected randomly from our question bank of <strong>75</strong>.
-            </p>
+// Fixed papers (these have leaderboards). Same rules for everyone keeps scores comparable.
+const SECS = 25;
+const PAPERS = [
+  { id:'cinema',  name:'Cinema',               d:'Directors, landmark films and the awards circuit', topics:['cin'],        count:10, c:'#c2374f' },
+  { id:'sport',   name:'Sport',                d:'Cricket, football, the Olympics and beyond',       topics:['spo'],        count:10, c:'#1d8a6d' },
+  { id:'science', name:'Science & Discovery',  d:'From physics to physiology, and the cosmos',       topics:['sci','spa'],  count:10, c:'#6a4cd9' },
+  { id:'history', name:'World History',        d:'Empires, revolutions and the modern age',          topics:['his'],        count:10, c:'#b8861b' },
+  { id:'geo',     name:'Geography',            d:'The physical and political world',                 topics:['geo'],        count:10, c:'#2c7fb8' },
+  { id:'india',   name:'India',                d:'History, polity, culture and science',             topics:['ind'],        count:10, c:'#e2681f' },
+  { id:'arts',    name:'Arts & Letters',       d:'Literature, painting and music',                   topics:['lit','mus'],  count:10, c:'#8e3b8a' },
+  { id:'tech',    name:'Technology',           d:'Computing, the internet and invention',            topics:['tec'],        count:10, c:'#3b4a5a' },
+  { id:'nature',  name:'Nature & Table',       d:'The living world and the world on a plate',        topics:['nat','foo'],  count:10, c:'#5a8f29' },
+  { id:'visual',  name:'Visual Round',         d:'Flags and the night sky, identified by sight',     topics:['vis'],        count:10, c:'#0f766e' },
+  { id:'audio',   name:'Audio Round',          d:'Intervals, chords, modes and melodies by ear',     topics:['aud'],        count:10, c:'#9333ea' },
+  { id:'grand',   name:'The Grand Quiz',      d:'Every subject in one long examination',            topics:Object.keys(TOPICS), count:20, c:'#221a17' }
+].map(p => ({ ...p, secs: SECS }));
 
-            <p>Choose your answers and see how high you can score!</p>
+// Benchmark players so every leaderboard has reference points. p = share correct, s = seconds per question.
+const BENCH = [{ n:'Grandmaster', p:.9, s:9 }, { n:'Contender', p:.7, s:12 }, { n:'Club standard', p:.5, s:16 }];
 
-            <button class="main-button" onclick="startQuiz()">Start Quiz</button>
-        </section>
+const dots = (c, d) => `radial-gradient(circle,${d} 16%,transparent 17%) 0 0/26px 26px,${c}`;
+const BGS = [ // each is a CSS "background" value
+  { id:'sunrise', name:'Sunrise',   css:'linear-gradient(135deg,#ffb88c,#ff6f91)' },
+  { id:'ocean',   name:'Ocean',     css:'linear-gradient(160deg,#4facfe,#00c9a7)' },
+  { id:'candy',   name:'Candy',     css:'linear-gradient(135deg,#fbc2eb,#a6c1ee)' },
+  { id:'forest',  name:'Forest',    css:'linear-gradient(160deg,#56ab2f,#a8e063)' },
+  { id:'grape',   name:'Grape',     css:'linear-gradient(135deg,#7f53ac,#647dee)' },
+  { id:'lemon',   name:'Lemonade',  css:'linear-gradient(135deg,#fff9a8,#ffd86b)' },
+  { id:'cream',   name:'Cream',     css:'#f1dfc3' },
+  { id:'sky',     name:'Sky',       css:'#8fd3ff' },
+  { id:'mint',    name:'Mint',      css:'#9be8c4' },
+  { id:'peach',   name:'Peach',     css:'#ffb199' },
+  { id:'lav',     name:'Lavender',  css:'#c9b6ff' },
+  { id:'night',   name:'Midnight',  css:'#25244a' },
+  { id:'polka',   name:'Polka',     css:dots('#ff9a76', '#ffffff66') },
+  { id:'stripe',  name:'Stripes',   css:'repeating-linear-gradient(45deg,#ffffff33 0 14px,transparent 14px 28px),#6c5ce7' },
+  { id:'check',   name:'Checkers',  css:'conic-gradient(#ffffff40 25%,transparent 0 50%,#ffffff40 0 75%,transparent 0) 0 0/50px 50px,#2bb3a3' }
+];
 
-        <!-- Quiz Screen -->
-        <section id="quiz" class="hidden">
-            <div class="info">
-                <span id="questionNumber">Question 1 of 10</span>
-                <span id="score">Score: 0</span>
-            </div>
+/* =====================================================================
+   PART 2 - ALGORITHMS & HELPERS
+   ===================================================================== */
+const sum = a => a.reduce((x, y) => x + y, 0);
+const pad2 = n => String(n).padStart(2, '0');
+const rnd = n => Math.random() * n | 0;
 
-            <div class="progress-track">
-                <div id="progressFill" class="progress-fill"></div>
-            </div>
+// Fisher-Yates shuffle: O(n), every ordering equally likely (unlike sort(() => Math.random() - .5)).
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-            <h2 id="question"></h2>
+// Draw k questions without repeats. Two ideas:
+//  1. `seen` is a Set (O(1) lookup) of questions you already played, so you meet fresh ones first.
+//  2. Partial Fisher-Yates: to pick k of n we only do k swaps -> O(k) instead of shuffling all n.
+function draw(topics, k, seen) {
+  const pool = topics.flatMap(t => BY[t] || []);
+  let fresh = pool.filter(q => !seen.has(q.id));
+  if (fresh.length < k) { pool.forEach(q => seen.delete(q.id)); fresh = pool; } // everything played: new cycle
+  k = Math.min(k, fresh.length);
+  for (let i = 0; i < k; i++) { const j = i + rnd(fresh.length - i); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
+  return fresh.slice(0, k).map(q => { seen.add(q.id); return { ...q, o: shuffle(q.o) }; });
+}
 
-            <div id="options" class="options"></div>
+// Browser storage with try/catch (it can be blocked). Skips the pointless first write on page load.
+function useLocal(key, init) {
+  const [v, setV] = useState(() => { try { const s = localStorage.getItem('qm_' + key); return s === null ? init : JSON.parse(s); } catch { return init; } });
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } try { localStorage.setItem('qm_' + key, JSON.stringify(v)); } catch {} }, [key, v]);
+  return [v, setV];
+}
 
-            <p id="feedback"></p>
+// All result numbers in ONE pass over the answers: O(n).
+function getStats(log) {
+  const s = { n: log.length, ok: 0, total: 0, fast: Infinity, slow: 0, streak: 0, late: 0, by: {} };
+  let run = 0;
+  for (const x of log) {
+    s.total += x.t; s.fast = Math.min(s.fast, x.t); s.slow = Math.max(s.slow, x.t);
+    run = x.ok ? run + 1 : 0; s.streak = Math.max(s.streak, run);
+    if (x.late) s.late++;
+    const b = s.by[x.topic] = s.by[x.topic] || [0, 0]; b[1]++;
+    if (x.ok) { s.ok++; b[0]++; }
+  }
+  s.avg = s.total / s.n;
+  return s;
+}
 
-            <button id="nextButton" class="main-button" onclick="nextQuestion()" disabled>
-                Next Question
-            </button>
-        </section>
+// Leaderboard. Each paper's board is a hash map  { "player name": {n, s, t} }  so finding or
+// replacing a player is O(1) and each player can only ever hold ONE entry (their best).
+// Better = higher score; equal score -> lower total time.
+const better = (a, b) => a.s > b.s || (a.s === b.s && a.t < b.t);
+const cmp = (a, b) => b.s - a.s || a.t - b.t;
+const benchRows = p => BENCH.map(b => ({ n: b.n, s: Math.round(b.p * p.count), t: b.s * p.count, bench: true }));
+const rowsOf = (board, p) => [...benchRows(p), ...Object.values(board || {})];
 
-        <!-- Result Screen -->
-        <section id="result" class="hidden">
-            <h1>Quiz Completed!</h1>
-            <h2 id="finalScore"></h2>
-            <p id="resultMessage"></p>
-            <button class="main-button" onclick="startQuiz()">Play Again</button>
-        </section>
+function saveScore(lb, paper, name, s, t) {
+  const key = name.trim().toLowerCase(), board = { ...lb[paper.id] }, old = board[key], me = { n: name.trim(), s, t };
+  const isBest = !old || better(me, old);
+  if (isBest) board[key] = me;
+  const rows = rowsOf(board, paper), mine = board[key];
+  return { lb: { ...lb, [paper.id]: board }, isBest, rank: 1 + rows.filter(e => better(e, mine)).length, of: rows.length }; // rank = 1 + how many beat me
+}
 
-    </main>
+// Shrink an uploaded picture so it fits in browser storage.
+function shrink(file, done) {
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = img.width * k; c.height = img.height * k;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src); done(c.toDataURL('image/jpeg', .72));
+  };
+  img.src = URL.createObjectURL(file);
+}
 
-    <script>
-        // Restore saved background image if the user picked one previously
-        window.addEventListener("DOMContentLoaded", function () {
-            const savedBg = localStorage.getItem("quizmaster_bg");
-            if (savedBg) {
-                document.body.style.backgroundImage = `url("${savedBg}")`;
-            }
-            updateBestScoreDisplay();
-        });
+/* =====================================================================
+   PART 3 - SOUND: an ambient score synthesised in code
+   A slow 8-bar loop in A minor (Am F C G Am F Dm E) at 66 BPM:
+   warm detuned pads, a soft bass, a held melody note and a gentle arpeggio, all sent
+   through a generated reverb. Sound effects are bell-like chimes.
+   ===================================================================== */
+const Sound = (() => {
+  const EIGHTH = 60 / 66 / 2, VOL = .5, hz = m => 440 * 2 ** ((m - 69) / 12);
+  const BARS = [ // [bass, pad notes, melody]  (MIDI numbers)
+    [45, [57, 60, 64], 76], [41, [53, 57, 60], 72], [48, [55, 60, 64], 79], [43, [50, 55, 59], 74],
+    [45, [57, 60, 64], 76], [41, [53, 57, 60], 72], [38, [50, 53, 57], 69], [40, [52, 56, 59], 68]
+  ];
+  const ARP = [0, 1, 2, 1, 2, 1, 0, 1];
+  let ctx, master, bus, padLP, timer, on = false, step = 0, next = 0;
 
-        function loadCustomBg(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+  function init() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+    master = ctx.createGain(); master.gain.value = 0;
+    const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+    bus = ctx.createGain(); bus.connect(master);
+    const verb = ctx.createConvolver(), wet = ctx.createGain(), len = ctx.sampleRate * 3, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.6; } // decaying noise = a room
+    verb.buffer = ir; wet.gain.value = .5; bus.connect(verb); verb.connect(wet); wet.connect(master);
+    padLP = ctx.createBiquadFilter(); padLP.type = 'lowpass'; padLP.frequency.value = 850; padLP.connect(bus);
+    document.addEventListener('visibilitychange', () => { document.hidden ? ctx.suspend() : on && ctx.resume(); }); // silent + idle in background tabs
+  }
+  // One note: oscillator -> envelope (fade in, hold, fade out) -> destination
+  function voice(type, f, t, a, peak, hold, rel, dest, detune) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f; if (detune) o.detune.value = detune;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setTargetAtTime(0, t + a + hold, rel / 3);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + a + hold + rel * 1.6);
+  }
+  const bell = (f, t, v) => { voice('sine', f, t, .005, v, 0, 1.3, bus); voice('sine', f * 2.01, t, .005, v * .25, 0, .5, bus); };
 
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                const dataUrl = e.target.result;
-                document.body.style.backgroundImage = `url("${dataUrl}")`;
-                try {
-                    localStorage.setItem("quizmaster_bg", dataUrl);
-                } catch (err) {
-                    // Image still applies for this session even if too large for localStorage
-                }
-            };
-            reader.readAsDataURL(file);
-        }
+  function schedule() { // schedules notes a little ahead of time so playback never stutters
+    while (next < ctx.currentTime + .4) {
+      const [bass, pad, mel] = BARS[(step >> 3) % 8], pos = step & 7, bar = EIGHTH * 8;
+      if (pos === 0) {
+        pad.forEach(m => [-6, 6].forEach(d => voice('sawtooth', hz(m), next, 1.4, .012, bar - 1, 1.6, padLP, d)));
+        voice('sine', hz(bass), next, .06, .17, bar * .7, 1, bus);
+        voice('sine', hz(mel), next + .1, .5, .035, bar * .55, 1.6, bus);
+      }
+      if (pos === 0 || Math.random() > .22) {
+        const m = pad[ARP[pos]] + 12 + (pos === 4 && Math.random() < .35 ? 12 : 0);
+        voice('sine', hz(m), next, .004, pos ? .035 + Math.random() * .02 : .07, 0, 1.4, bus);
+        voice('triangle', hz(m) * 2, next, .004, .01, 0, .5, bus);
+      }
+      step++; next += EIGHTH;
+    }
+  }
+  return {
+    start() {
+      if (on) return;
+      if (!ctx) init();
+      ctx.resume(); on = true; step = 0; next = ctx.currentTime + .1;
+      master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(VOL, ctx.currentTime, .8); // gentle fade-in
+      timer = setInterval(schedule, 120);
+    },
+    stop() {
+      if (!on) return;
+      on = false; clearInterval(timer);
+      master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(0, ctx.currentTime, .15);
+    },
+    clip(spec) { // plays a question's audio:  "bpm;note+note:beats note:beats r:beats"  (notes are MIDI numbers, r = rest)
+      if (!ctx) init();
+      ctx.resume(); const [bpm, evs] = spec.split(';'), beat = 60 / +bpm, now = ctx.currentTime; let t = now + .1;
+      master.gain.cancelScheduledValues(now); master.gain.setTargetAtTime(on ? .12 : VOL, now, .05); // quiet the music behind the clip
+      evs.split(' ').forEach(e => {
+        const [n, b = '1'] = e.split(':'), d = +b * beat, ms = n.split('+');
+        if (n !== 'r') ms.forEach(m => { voice('triangle', hz(+m), t, .01, .13 / Math.sqrt(ms.length), d * .85, .5, bus); voice('sine', hz(+m), t, .01, .08, d * .85, .5, bus); });
+        t += d;
+      });
+      clearTimeout(this.rt); this.rt = setTimeout(() => master.gain.setTargetAtTime(on ? VOL : 0, ctx.currentTime, .4), (t - now) * 1000 + 600);
+    },
+    sfx(kind) {
+      if (!on) return; const t = ctx.currentTime;
+      if (kind === 'ok') { bell(880, t, .1); bell(1318.5, t + .09, .09); }
+      else if (kind === 'bad') { voice('triangle', 147, t, .01, .13, 0, .4, bus); voice('sine', 110, t + .09, .01, .11, 0, .6, bus); }
+      else [440, 523.25, 659.25, 987.77].forEach((f, i) => bell(f, t + i * .14, .09));
+    }
+  };
+})();
 
-        function updateBestScoreDisplay() {
-            const best = localStorage.getItem("quizmaster_best") || 0;
-            document.getElementById("bestScoreDisplay").textContent = "Best Score: " + best + " / 10";
-        }
+/* =====================================================================
+   PART 4 - SCREENS (React components)
+   A component is a function that returns what a screen looks like.
+   useState = a value React remembers; changing it redraws the component.
+   ===================================================================== */
+const SHAPES = Array.from({ length: 14 }, (_, i) => ({ e: ['★', '✦', '♪', '?', '●', '◆', '✚'][i % 7], x: (i * 7.3 + 3) % 96 + '%',
+  s: 22 + (i * 13) % 30 + 'px', d: 14 + (i * 5) % 14 + 's', dl: -((i * 3.7) % 14) + 's' }));
+const LC = ['#ff5d73', '#ffc83d', '#19b8a6', '#7c5cff', '#35c26b', '#ff8a3d']; // title letter colours
+// Background + floating shapes. memo = redraws only when the background changes.
+const Backdrop = memo(({ css }) => html`<div><div class="bg" style=${{ background: css }}></div>
+  ${SHAPES.map((x, i) => html`<span key=${i} class="shape" aria-hidden="true" style=${{ '--x': x.x, '--s': x.s, '--d': x.d, '--dl': x.dl }}>${x.e}</span>`)}</div>`);
 
-        // Question Bank - 75 General Knowledge Questions
-        const questionBank = [
-            { q: "Which is the largest ocean in the world?", o: ["Atlantic Ocean", "Indian Ocean", "Pacific Ocean", "Arctic Ocean"], a: "Pacific Ocean" },
-            { q: "What is the capital of Japan?", o: ["Seoul", "Tokyo", "Beijing", "Bangkok"], a: "Tokyo" },
-            { q: "Which planet is known as the Red Planet?", o: ["Venus", "Mars", "Jupiter", "Mercury"], a: "Mars" },
-            { q: "How many continents are there on Earth?", o: ["Five", "Six", "Seven", "Eight"], a: "Seven" },
-            { q: "Which is the largest hot desert in the world?", o: ["Gobi", "Sahara", "Thar", "Kalahari"], a: "Sahara" },
-            { q: "What is the currency of the United Kingdom?", o: ["Euro", "Dollar", "Pound sterling", "Yen"], a: "Pound sterling" },
-            { q: "Which animal is the largest mammal?", o: ["African elephant", "Blue whale", "Giraffe", "Hippopotamus"], a: "Blue whale" },
-            { q: "Which country is famous for the pyramids of Giza?", o: ["Greece", "Egypt", "Mexico", "Italy"], a: "Egypt" },
-            { q: "What is the smallest prime number?", o: ["0", "1", "2", "3"], a: "2" },
-            { q: "Which gas do plants absorb from the atmosphere?", o: ["Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen"], a: "Carbon dioxide" },
-            { q: "What is the capital of Australia?", o: ["Sydney", "Melbourne", "Canberra", "Perth"], a: "Canberra" },
-            { q: "Which is the longest river in India?", o: ["Yamuna", "Ganga", "Godavari", "Narmada"], a: "Ganga" },
-            { q: "Who wrote the national anthem of India?", o: ["Bankim Chandra Chatterjee", "Rabindranath Tagore", "Sarojini Naidu", "Subramania Bharati"], a: "Rabindranath Tagore" },
-            { q: "Which Indian state is known as the Land of Five Rivers?", o: ["Haryana", "Punjab", "Rajasthan", "Gujarat"], a: "Punjab" },
-            { q: "What is the national animal of India?", o: ["Lion", "Elephant", "Bengal tiger", "Leopard"], a: "Bengal tiger" },
-            { q: "Which city is known as the Pink City of India?", o: ["Udaipur", "Jaipur", "Jodhpur", "Agra"], a: "Jaipur" },
-            { q: "Who was the first Prime Minister of India?", o: ["Sardar Patel", "Jawaharlal Nehru", "Rajendra Prasad", "Lal Bahadur Shastri"], a: "Jawaharlal Nehru" },
-            { q: "Which is the highest mountain peak in India?", o: ["Nanda Devi", "Kangchenjunga", "Anamudi", "Kamet"], a: "Kangchenjunga" },
-            { q: "Which Indian festival is known as the Festival of Lights?", o: ["Holi", "Pongal", "Diwali", "Onam"], a: "Diwali" },
-            { q: "What is the national flower of India?", o: ["Rose", "Lotus", "Jasmine", "Sunflower"], a: "Lotus" },
-            { q: "Which is the largest state in India by area?", o: ["Madhya Pradesh", "Maharashtra", "Rajasthan", "Uttar Pradesh"], a: "Rajasthan" },
-            { q: "In which city is the Taj Mahal located?", o: ["Delhi", "Agra", "Lucknow", "Jaipur"], a: "Agra" },
-            { q: "Which Indian space organisation launched Chandrayaan?", o: ["DRDO", "ISRO", "BARC", "HAL"], a: "ISRO" },
-            { q: "What is the national bird of India?", o: ["Sparrow", "Peacock", "Parrot", "Eagle"], a: "Peacock" },
-            { q: "Which ocean lies to the south of India?", o: ["Atlantic Ocean", "Pacific Ocean", "Indian Ocean", "Arctic Ocean"], a: "Indian Ocean" },
-            { q: "Which country has the largest population in the world?", o: ["United States", "India", "Indonesia", "Brazil"], a: "India" },
-            { q: "What is the capital of Canada?", o: ["Toronto", "Vancouver", "Ottawa", "Montreal"], a: "Ottawa" },
-            { q: "Which is the largest country by land area?", o: ["Canada", "China", "Russia", "United States"], a: "Russia" },
-            { q: "The Great Wall is located in which country?", o: ["India", "China", "Japan", "South Korea"], a: "China" },
-            { q: "Which continent is the Sahara Desert in?", o: ["Asia", "Africa", "Australia", "South America"], a: "Africa" },
-            { q: "What is the capital of France?", o: ["Rome", "Madrid", "Paris", "Lisbon"], a: "Paris" },
-            { q: "Which country is known as the Land of the Rising Sun?", o: ["China", "Japan", "Thailand", "Nepal"], a: "Japan" },
-            { q: "Which is the smallest continent by land area?", o: ["Europe", "Antarctica", "Australia", "South America"], a: "Australia" },
-            { q: "Which sea separates Europe and Africa?", o: ["Caribbean Sea", "Mediterranean Sea", "Arabian Sea", "Baltic Sea"], a: "Mediterranean Sea" },
-            { q: "What is the capital of Brazil?", o: ["Rio de Janeiro", "Sao Paulo", "Brasilia", "Salvador"], a: "Brasilia" },
-            { q: "Which planet is closest to the Sun?", o: ["Earth", "Venus", "Mercury", "Mars"], a: "Mercury" },
-            { q: "What is the chemical symbol for gold?", o: ["Ag", "Au", "Gd", "Go"], a: "Au" },
-            { q: "How many bones are there in a typical adult human body?", o: ["196", "206", "216", "226"], a: "206" },
-            { q: "Which organ pumps blood around the human body?", o: ["Lungs", "Brain", "Heart", "Liver"], a: "Heart" },
-            { q: "What is the boiling point of water at sea level?", o: ["50°C", "75°C", "100°C", "150°C"], a: "100°C" },
-            { q: "Which part of a plant usually absorbs water?", o: ["Flower", "Leaf", "Root", "Stem"], a: "Root" },
-            { q: "What is the hardest naturally occurring substance?", o: ["Quartz", "Iron", "Diamond", "Granite"], a: "Diamond" },
-            { q: "Which vitamin is produced in the skin with sunlight?", o: ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin D"], a: "Vitamin D" },
-            { q: "What is the process by which plants make their food?", o: ["Respiration", "Photosynthesis", "Digestion", "Fermentation"], a: "Photosynthesis" },
-            { q: "Which force pulls objects towards Earth?", o: ["Magnetism", "Friction", "Gravity", "Electricity"], a: "Gravity" },
-            { q: "Which is the largest planet in our solar system?", o: ["Earth", "Saturn", "Jupiter", "Neptune"], a: "Jupiter" },
-            { q: "What is the freezing point of water on the Celsius scale?", o: ["0°C", "10°C", "32°C", "100°C"], a: "0°C" },
-            { q: "Which gas is most abundant in Earth's atmosphere?", o: ["Oxygen", "Carbon dioxide", "Nitrogen", "Hydrogen"], a: "Nitrogen" },
-            { q: "How many rings are there in the Olympic symbol?", o: ["Four", "Five", "Six", "Seven"], a: "Five" },
-            { q: "How many players from one team are on the field in football?", o: ["9", "10", "11", "12"], a: "11" },
-            { q: "Which sport is played at Wimbledon?", o: ["Cricket", "Tennis", "Golf", "Hockey"], a: "Tennis" },
-            { q: "How many players are there in a cricket team?", o: ["9", "10", "11", "12"], a: "11" },
-            { q: "The term 'checkmate' belongs to which game?", o: ["Ludo", "Chess", "Carrom", "Badminton"], a: "Chess" },
-            { q: "Which country hosted the first modern Olympic Games in 1896?", o: ["France", "Greece", "Italy", "United Kingdom"], a: "Greece" },
-            { q: "In which sport would you perform a slam dunk?", o: ["Volleyball", "Basketball", "Tennis", "Baseball"], a: "Basketball" },
-            { q: "How many points is a free throw worth in basketball?", o: ["One", "Two", "Three", "Four"], a: "One" },
-            { q: "Which sport uses the terms birdie and eagle?", o: ["Golf", "Rugby", "Swimming", "Boxing"], a: "Golf" },
-            { q: "Which country won the first Cricket World Cup in 1975?", o: ["Australia", "India", "West Indies", "England"], a: "West Indies" },
-            { q: "Who was the first person to walk on the Moon?", o: ["Yuri Gagarin", "Neil Armstrong", "Buzz Aldrin", "Michael Collins"], a: "Neil Armstrong" },
-            { q: "In which year did India become independent?", o: ["1945", "1947", "1950", "1952"], a: "1947" },
-            { q: "Who was the first President of the United States?", o: ["Abraham Lincoln", "John Adams", "George Washington", "Thomas Jefferson"], a: "George Washington" },
-            { q: "Which ancient civilisation built Machu Picchu?", o: ["Maya", "Aztec", "Inca", "Roman"], a: "Inca" },
-            { q: "Who is traditionally credited with writing the Iliad and the Odyssey?", o: ["Virgil", "Homer", "Plato", "Sophocles"], a: "Homer" },
-            { q: "The Renaissance began in which country?", o: ["France", "Italy", "Germany", "Spain"], a: "Italy" },
-            { q: "Which Indian emperor is associated with the spread of Buddhism?", o: ["Akbar", "Ashoka", "Chandragupta II", "Harsha"], a: "Ashoka" },
-            { q: "Which monument in Agra was built by Shah Jahan?", o: ["Qutub Minar", "Red Fort", "Taj Mahal", "Charminar"], a: "Taj Mahal" },
-            { q: "Who painted the Mona Lisa?", o: ["Pablo Picasso", "Vincent van Gogh", "Leonardo da Vinci", "Claude Monet"], a: "Leonardo da Vinci" },
-            { q: "Which language was used in many works of ancient Rome?", o: ["Greek", "Latin", "Sanskrit", "Arabic"], a: "Latin" },
-            { q: "Who is known as the Nightingale of India?", o: ["Indira Gandhi", "Sarojini Naidu", "Mother Teresa", "Annie Besant"], a: "Sarojini Naidu" },
-            { q: "Who developed the theory of relativity?", o: ["Isaac Newton", "Albert Einstein", "Galileo Galilei", "Nikola Tesla"], a: "Albert Einstein" },
-            { q: "Who is known for discovering penicillin?", o: ["Louis Pasteur", "Alexander Fleming", "Marie Curie", "Edward Jenner"], a: "Alexander Fleming" },
-            { q: "Who was the first woman to win a Nobel Prize?", o: ["Mother Teresa", "Marie Curie", "Jane Addams", "Dorothy Hodgkin"], a: "Marie Curie" },
-            { q: "Who wrote the Harry Potter book series?", o: ["J. R. R. Tolkien", "J. K. Rowling", "Roald Dahl", "C. S. Lewis"], a: "J. K. Rowling" },
-            { q: "Which Indian mathematician is famous for number theory?", o: ["C. V. Raman", "Srinivasa Ramanujan", "Homi Bhabha", "S. N. Bose"], a: "Srinivasa Ramanujan" },
-            { q: "Who was the first woman to travel into space?", o: ["Kalpana Chawla", "Sally Ride", "Valentina Tereshkova", "Mae Jemison"], a: "Valentina Tereshkova" }
-        ];
+// ---- Picture and sound questions (drawn / synthesised in code, so no files to download) ----
+const SKY = { // stars [x,y] on a 100x100 sky and the lines joining them
+  orion: { p: [[28,10],[72,12],[40,50],[50,47],[60,44],[34,90],[72,88]], l: [[0,2],[1,4],[2,3],[3,4],[2,5],[4,6],[0,1]] },
+  dipper: { p: [[8,32],[14,52],[38,58],[42,40],[62,36],[80,28],[96,16]], l: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]] },
+  cassiopeia: { p: [[8,34],[28,64],[50,36],[72,66],[94,30]], l: [[0,1],[1,2],[2,3],[3,4]] },
+  crux: { p: [[50,8],[50,92],[22,50],[78,60]], l: [[0,1],[2,3]] },
+  cygnus: { p: [[50,6],[50,94],[50,36],[16,40],[84,40]], l: [[0,1],[3,4]] }
+};
+function Flag({ s }) { // spec  type:colour,colour...  h/v = stripes (colour*weight), d = disc, n = Nordic cross
+  const [t, a] = s.split(':'), c = a.split(',');
+  let g;
+  if (t === 'h' || t === 'v') {
+    const w = c.map(x => +(x.split('*')[1] || 1)), L = t === 'h' ? 60 : 100, tot = sum(w); let o = 0;
+    g = c.map((x, i) => {
+      const z = w[i] / tot * L, f = x.split('*')[0],
+        r = t === 'h' ? html`<rect key=${i} x="0" y=${o} width="100" height=${z} fill=${f} />` : html`<rect key=${i} x=${o} y="0" width=${z} height="60" fill=${f} />`;
+      o += z; return r;
+    });
+  } else if (t === 'd') g = [html`<rect key="a" width="100" height="60" fill=${c[0]} />`, html`<circle key="b" cx=${(c[2] || .5) * 100} cy="30" r="18" fill=${c[1]} />`];
+  else g = [html`<rect key="a" width="100" height="60" fill=${c[0]} />`, html`<path key="b" d="M30 0h12v60H30zM0 24h100v12H0z" fill=${c[1]} />`].concat(c[2] ? [html`<path key="c" d="M33 0h6v60h-6zM0 27h100v6H0z" fill=${c[2]} />`] : []);
+  return html`<svg class="flag" viewBox="0 0 100 60" role="img" aria-label="A national flag">${g}</svg>`;
+}
+function Sky({ s }) {
+  const d = SKY[s];
+  return html`<svg class="sky" viewBox="-6 -6 112 112" role="img" aria-label="A star pattern">
+    ${d.l.map(([i, j], k) => html`<line key=${k} x1=${d.p[i][0]} y1=${d.p[i][1]} x2=${d.p[j][0]} y2=${d.p[j][1]} stroke="#8ea2c8" stroke-width=".8" />`)}
+    ${d.p.map(([x, y], k) => html`<circle key=${k} cx=${x} cy=${y} r="2.6" fill="#fff" />`)}</svg>`;
+}
+function Media({ m }) {
+  useEffect(() => { if (m.k === 'audio') { const id = setTimeout(() => Sound.clip(m.s), 350); return () => clearTimeout(id); } }, []); // plays once when the question appears
+  return html`<div class="media">${m.k === 'flag' ? html`<${Flag} s=${m.s} />` : m.k === 'sky' ? html`<${Sky} s=${m.s} />`
+    : html`<button class="btn" onClick=${() => Sound.clip(m.s)}>Play the clip again</button>`}</div>`;
+}
 
-        let quizQuestions = [];
-        let currentQuestion = 0;
-        let totalScore = 0;
-        let answered = false;
+// ---- Home ----
+function Home({ name, setName, lb, onPlay, onCustom }) {
+  const [nudge, setNudge] = useState(false), box = useRef();
+  const play = p => { // a name is needed so the leaderboard knows who you are
+    if (!name.trim()) { box.current.focus(); setNudge(true); setTimeout(() => setNudge(false), 500); return; }
+    onPlay(p);
+  };
+  return html`<div>
+    <section class="card masthead">
+      <p class="eyebrow">The General Knowledge Championship</p>
+      <h1 class="title" aria-label="QuizMaster">${[...'QuizMaster'].map((c, i) => html`<span key=${i} aria-hidden="true" style=${{ '--i': i, color: LC[i % 6] }}>${c}</span>`)}</h1>
+      <p class="lede">${Math.floor(BANK.length / 10) * 10}+ questions across ${Object.keys(TOPICS).length} topics, from friendly to testing. Play a fixed quiz to earn a place on its leaderboard, or create your own.</p>
+      <div class="who"><label for="nm">Player name</label>
+        <input id="nm" ref=${box} type="text" class=${nudge ? 'shake' : ''} maxlength="20" autocomplete="off" placeholder="Enter your name to begin"
+               value=${name} onInput=${e => setName(e.target.value)} /></div>
+    </section>
+    <h2 class="label">Quizzes</h2><br/>
+    <div class="papers">
+      ${PAPERS.map((p, i) => {
+        const mine = (lb[p.id] || {})[name.trim().toLowerCase()];
+        return html`<button key=${p.id} class="paper" style=${{ '--c': p.c, '--i': i }} onClick=${() => play(p)}>
+          <span class="num">${pad2(i + 1)}</span><span class="pname">${p.name}</span><span class="pdesc">${p.d}</span>
+          <span class="pmeta"><span>${p.count} questions · ${p.secs}s each</span><b>${mine ? `Best ${mine.s}/${p.count}` : 'Not played yet'}</b></span>
+        </button>`;
+      })}
+    </div>
+    <h2 class="label">Custom quiz</h2><br/>
+    <section class="card custom">
+      <div><h3>Compose your own</h3><p class="mute">Choose subjects, length and an optional time limit per question.</p></div>
+      <button class="btn primary" onClick=${onCustom}>Create a quiz</button>
+    </section>
+  </div>`;
+}
 
-        function startQuiz() {
-            // Fisher-Yates shuffle for true randomness
-            const shuffled = questionBank.slice();
-            for (let i = shuffled.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-            }
-            quizQuestions = shuffled.slice(0, 10);
+// ---- Custom quiz setup ----
+function Setup({ onPlay, onBack }) {
+  const [cfg, setCfg] = useLocal('custom', { topics: ['cin', 'spo', 'sci'], count: 10, timed: false, secs: 25 });
+  const ids = Object.keys(TOPICS), pool = sum(cfg.topics.map(t => (BY[t] || []).length));
+  const max = Math.min(50, pool), count = Math.min(cfg.count, max);
+  const toggle = t => setCfg({ ...cfg, topics: cfg.topics.includes(t) ? cfg.topics.filter(x => x !== t) : [...cfg.topics, t] });
+  return html`<div class="card">
+    <p class="eyebrow">Custom quiz</p><h2 style=${{ margin: '4px 0 6px' }}>Compose your quiz</h2>
+    <div class="field"><span class="fl">Subjects</span>
+      <div class="chips">
+        ${ids.map(t => html`<button key=${t} class=${'chip' + (cfg.topics.includes(t) ? ' on' : '')} aria-pressed=${cfg.topics.includes(t)} onClick=${() => toggle(t)}>${TOPICS[t]}<small>${(BY[t] || []).length}</small></button>`)}
+        <button class="chip" onClick=${() => setCfg({ ...cfg, topics: ids })}>Select all</button>
+        <button class="chip" onClick=${() => setCfg({ ...cfg, topics: [] })}>Clear</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="cnt">Number of questions: <span class="val">${max ? count : 0}</span></label>
+      <input id="cnt" type="range" min=${Math.min(5, max)} max=${max} value=${count} disabled=${!max} onInput=${e => setCfg({ ...cfg, count: +e.target.value })} />
+      <span class="mute">${pool} questions available in your selection</span>
+    </div>
+    <div class="field">
+      <label class="switch"><input type="checkbox" checked=${cfg.timed} onChange=${e => setCfg({ ...cfg, timed: e.target.checked })} /> Time limit per question</label>
+      ${cfg.timed && html`<div style=${{ marginTop: '10px' }}><label for="secs">Seconds per question: <span class="val">${cfg.secs}</span></label>
+        <input id="secs" type="range" min="5" max="120" step="5" value=${cfg.secs} onInput=${e => setCfg({ ...cfg, secs: +e.target.value })} /></div>`}
+    </div>
+    <div class="btns">
+      <button class="btn" onClick=${onBack}>Back</button>
+      <button class="btn primary" disabled=${!max} onClick=${() => onPlay({ id: 'custom', name: 'Custom quiz', topics: cfg.topics, count, secs: cfg.timed ? cfg.secs : 0 })}>Begin</button>
+    </div>
+  </div>`;
+}
 
-            currentQuestion = 0;
-            totalScore = 0;
+// ---- Countdown. The bar shrinks with a CSS animation (runs on the GPU, no JS per frame).
+//      JS only wakes up 4x a second to update the number, and once to time the question out. ----
+function Timer({ secs, stopped, onEnd }) {
+  const [left, setLeft] = useState(secs), end = useRef(onEnd), t0 = useRef(Date.now());
+  end.current = onEnd;
+  useEffect(() => {
+    if (stopped) return;
+    const id = setInterval(() => {
+      const l = secs - (Date.now() - t0.current) / 1000;
+      if (l <= 0) { clearInterval(id); setLeft(0); end.current(); } else setLeft(Math.ceil(l)); // same number = React skips the redraw
+    }, 250);
+    return () => clearInterval(id);
+  }, [stopped, secs]);
+  const low = left <= 5 && !stopped;
+  return html`<div role="timer" aria-label=${left + ' seconds left'}>
+    <span class=${'tnum' + (low ? ' low' : '')}>${Math.ceil(left)} s</span>
+    <div class=${'tbar' + (low ? ' low' : '')}><i style=${{ animation: `drain ${secs}s linear forwards`, animationPlayState: stopped ? 'paused' : 'running' }}></i></div>
+  </div>`;
+}
 
-            document.getElementById("welcome").classList.add("hidden");
-            document.getElementById("result").classList.add("hidden");
-            document.getElementById("quiz").classList.remove("hidden");
+// ---- The quiz ----
+function Quiz({ run, onDone, onQuit }) {
+  const { qs, secs } = run;
+  const [i, setI] = useState(0);          // current question
+  const [pick, setPick] = useState(null); // null = unanswered, '' = ran out of time
+  const [log, setLog] = useState([]);     // one record per answer
+  const t0 = useRef(Date.now()), nextBtn = useRef(), live = useRef();
+  const q = qs[i], done = pick !== null, score = log.filter(x => x.ok).length;
+  let streak = 0; for (let k = log.length - 1; k >= 0 && log[k].ok; k--) streak++;
 
-            showQuestion();
-        }
+  const answer = choice => {
+    if (done) return;
+    const late = choice === '', ok = choice === q.a, t = late ? secs : Math.min((Date.now() - t0.current) / 1000, secs || 1e9);
+    setPick(choice); setLog(l => [...l, { q: q.q, topic: q.t, a: q.a, pick: choice, ok, t, late }]);
+    Sound.sfx(ok ? 'ok' : 'bad');
+  };
+  const next = () => {
+    if (i + 1 === qs.length) return onDone(log);
+    setI(i + 1); setPick(null); t0.current = Date.now();
+  };
+  live.current = { done, q, answer };
+  useEffect(() => { if (done && nextBtn.current) nextBtn.current.focus(); }, [done]); // so Enter/Space moves on
+  useEffect(() => { // keys 1-4 answer. One listener for the whole quiz; it reads the latest values via the ref.
+    const f = e => { const { done, q, answer } = live.current, n = +e.key; if (!done && n >= 1 && n <= q.o.length) answer(q.o[n - 1]); };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, []);
 
-        function showQuestion() {
-            answered = false;
-            const question = quizQuestions[currentQuestion];
+  return html`<div class="card">
+    <div class="qmeta">
+      <span>Question ${pad2(i + 1)} of ${pad2(qs.length)}</span>
+      <span class="topic">${TOPICS[q.t]}</span>
+      <span>Score ${score}${streak > 1 ? ' · Streak ' + streak : ''}</span>
+      <button onClick=${onQuit}>Quit</button>
+    </div>
+    <div class="progress"><i style=${{ width: (i + (done ? 1 : 0)) / qs.length * 100 + '%' }}></i></div>
+    ${secs > 0 && html`<${Timer} key=${i} secs=${secs} stopped=${done} onEnd=${() => answer('')} />`}
+    ${q.m && html`<${Media} key=${'m' + i} m=${q.m} />`}
+    <h2 class="q" key=${'q' + i}>${q.q}</h2>
+    <div class="opts">
+      ${q.o.map((o, k) => html`<button key=${i + o} style=${{ '--i': k }} disabled=${done}
+        class=${'opt' + (done ? (o === q.a ? ' good' : o === pick ? ' bad' : ' dim') : '')} onClick=${() => answer(o)}>
+        <b>${'ABCD'[k]}</b><span>${o}</span></button>`)}
+    </div>
+    <p class=${'fb ' + (done ? (pick === q.a ? 'good' : 'bad') : '')} aria-live="polite">
+      ${done && (pick === q.a ? 'Correct.' : pick === '' ? `Time expired. The answer is ${q.a}.` : `Incorrect. The answer is ${q.a}.`)}</p>
+    <div class="btns" style=${{ justifyContent: 'flex-end', marginTop: '8px' }}>
+      <button ref=${nextBtn} class="btn primary" disabled=${!done} onClick=${next}>${i + 1 === qs.length ? 'View results' : 'Next question'}</button>
+    </div>
+  </div>`;
+}
 
-            document.getElementById("questionNumber").textContent =
-                "Question " + (currentQuestion + 1) + " of 10";
-            document.getElementById("score").textContent =
-                "Score: " + totalScore;
-            document.getElementById("progressFill").style.width =
-                ((currentQuestion + 1) * 10) + "%";
-            document.getElementById("question").textContent = question.q;
+// ---- Result ----
+function Result({ res, onAgain, onHome, onBoard }) {
+  const { run, log, st, save } = res, pct = Math.round(st.ok / st.n * 100);
+  const [grade, msg] = pct >= 90 ? ['Distinction', 'Outstanding command of the material.'] : pct >= 70 ? ['Merit', 'A strong, well-informed performance.']
+    : pct >= 50 ? ['Pass', 'A solid foundation to build on.'] : ['Not yet', 'Review the answers below and play the quiz again.'];
+  const f = x => x.toFixed(1) + ' s';
+  const stats = [['Accuracy', pct + '%'], ['Total time', f(st.total)], ['Average per question', f(st.avg)], ['Fastest answer', f(st.fast)],
+                 ['Slowest answer', f(st.slow)], ['Longest streak', st.streak]];
+  if (run.secs) stats.push(['Timed out', st.late]);
+  const topics = Object.keys(st.by);
+  return html`<div class="card">
+    <p class="eyebrow">Result · ${run.name}</p>
+    <div class="score"><span>${st.ok}</span><small>/ ${st.n}</small></div>
+    <h2 class="grade">${grade}</h2><p class="mute">${msg}</p>
+    ${save && html`<span class="rank">${save.isBest ? 'Personal best · ' : ''}Rank ${save.rank} of ${save.of}</span>`}
+    <div class="stats">${stats.map(([l, v]) => html`<div key=${l} class="stat"><b>${v}</b><span>${l}</span></div>`)}</div>
+    ${topics.length > 1 && html`<div><h3 style=${{ marginBottom: '8px' }}>By subject</h3>
+      ${topics.map(t => html`<div key=${t} class="trow"><span>${TOPICS[t]}</span>
+        <div class="tr-bg"><i style=${{ width: st.by[t][0] / st.by[t][1] * 100 + '%' }}></i></div><span>${st.by[t][0]}/${st.by[t][1]}</span></div>`)}</div>`}
+    <details><summary>Review every answer</summary>
+      ${log.map((x, k) => html`<div key=${k} class="rev"><span class=${x.ok ? 'ok' : 'no'}>${x.ok ? 'Correct' : x.late ? 'Timed out' : 'Incorrect'}</span> · ${f(x.t)}<br/>
+        ${x.q}<br/><span class="mute">Answer: ${x.a}${!x.ok && !x.late ? ' · You chose: ' + x.pick : ''}</span></div>`)}
+    </details>
+    <div class="btns">
+      <button class="btn primary" onClick=${onAgain}>Play again</button>
+      ${run.id !== 'custom' && html`<button class="btn" onClick=${onBoard}>Leaderboard</button>`}
+      <button class="btn" onClick=${onHome}>Home</button>
+    </div>
+  </div>`;
+}
 
-            const feedbackEl = document.getElementById("feedback");
-            feedbackEl.textContent = "";
-            feedbackEl.className = "";
+// ---- Leaderboards ----
+function Board({ lb, name, id, setId, onClear }) {
+  const p = PAPERS.find(x => x.id === id);
+  const rows = useMemo(() => rowsOf(lb[id], p).sort(cmp).slice(0, 25), [lb, id]); // sorted once per change, not every render
+  return html`<div class="card">
+    <p class="eyebrow">Leaderboards</p><h2>${p.name}</h2>
+    <div class="tabs" role="tablist">${PAPERS.map(z => html`<button key=${z.id} role="tab" class=${'tab' + (z.id === id ? ' on' : '')} onClick=${() => setId(z.id)}>${z.name}</button>`)}</div>
+    <table><thead><tr><th>#</th><th>Player</th><th class="r">Score</th><th class="r">Avg time</th></tr></thead><tbody>
+      ${rows.map((e, k) => html`<tr key=${e.n + k} class=${!e.bench && e.n.toLowerCase() === name.trim().toLowerCase() ? 'me' : ''}>
+        <td>${k + 1}</td><td>${e.n}${e.bench && html`<span class="tag">Benchmark</span>`}</td>
+        <td class="r">${e.s} / ${p.count}</td><td class="r">${(e.t / p.count).toFixed(1)} s</td></tr>`)}
+    </tbody></table>
+    <p class="mute" style=${{ marginTop: '14px' }}>Only each player's best attempt counts; ties are broken by total time. Scores are stored in this browser.</p>
+    <div class="btns"><button class="btn" onClick=${onClear}>Clear saved scores</button></div>
+  </div>`;
+}
 
-            const nextBtn = document.getElementById("nextButton");
-            nextBtn.disabled = true;
-            nextBtn.textContent = currentQuestion === 9 ? "See Result" : "Next Question";
+// ---- Background picker ----
+function BgPicker({ bg, setBg, img, setImg, onClose }) {
+  useEffect(() => { const f = e => e.key === 'Escape' && onClose(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
+  const upload = e => { const f = e.target.files[0]; if (f) shrink(f, d => { setImg(d); setBg('custom'); }); };
+  return html`<div class="modal" onClick=${onClose}>
+    <div class="card sheet" role="dialog" aria-label="Choose a background" onClick=${e => e.stopPropagation()}>
+      <p class="eyebrow">Appearance</p><h2>Background</h2>
+      <div class="swatches">
+        ${BGS.map(b => html`<button key=${b.id} class=${'sw' + (bg === b.id ? ' on' : '')} style=${{ background: b.css }} onClick=${() => setBg(b.id)}><span>${b.name}</span></button>`)}
+        ${img && html`<button class=${'sw' + (bg === 'custom' ? ' on' : '')} style=${{ background: `url(${img}) center/cover` }} onClick=${() => setBg('custom')}><span>Your image</span></button>`}
+      </div>
+      <div class="btns">
+        <label class="btn" style=${{ cursor: 'pointer' }}>Upload an image<input type="file" accept="image/*" hidden onChange=${upload} /></label>
+        <button class="btn primary" onClick=${onClose}>Done</button>
+      </div>
+    </div></div>`;
+}
 
-            const optionsArea = document.getElementById("options");
-            optionsArea.innerHTML = "";
+/* =====================================================================
+   PART 5 - APP (chooses which screen to show)
+   ===================================================================== */
+function App() {
+  const [screen, setScreen] = useState('home'); // home | setup | quiz | result | board
+  const [name, setName] = useLocal('name', '');
+  const [bg, setBg] = useLocal('bg', 'sunrise');
+  const [img, setImg] = useLocal('img', '');
+  const [music, setMusic] = useLocal('music', true);
+  const [lb, setLb] = useLocal('lb2', {});
+  const [seen, setSeen] = useLocal('seen2', []);
+  const [run, setRun] = useState(null), [res, setRes] = useState(null);
+  const [boardId, setBoardId] = useState('cinema'), [pickBg, setPickBg] = useState(false);
 
-            question.o.forEach(function (option) {
-                const button = document.createElement("button");
-                button.textContent = option;
-                button.className = "option";
-                button.addEventListener("click", function () {
-                    checkAnswer(option, button);
-                });
-                optionsArea.appendChild(button);
-            });
-        }
+  // Browsers only allow sound after a click or key press, so start the music on the first one.
+  useEffect(() => {
+    if (!music) { Sound.stop(); return; }
+    const go = () => Sound.start();
+    addEventListener('pointerdown', go, { once: true }); addEventListener('keydown', go, { once: true });
+    return () => { removeEventListener('pointerdown', go); removeEventListener('keydown', go); };
+  }, [music]);
+  const toggleMusic = () => { const n = !music; setMusic(n); n ? Sound.start() : Sound.stop(); };
 
-        function checkAnswer(selectedOption, clickedButton) {
-            if (answered) return;
-            answered = true;
+  const begin = cfg => {
+    const s = new Set(seen), qs = draw(cfg.topics, cfg.count, s);
+    setSeen([...s]); setRun({ ...cfg, qs, nonce: Date.now() }); setScreen('quiz');
+  };
+  const finish = log => {
+    const st = getStats(log); let save = null;
+    if (run.id !== 'custom') { save = saveScore(lb, run, name, st.ok, st.total); setLb(save.lb); setBoardId(run.id); }
+    Sound.sfx('win'); setRes({ run, log, st, save }); setScreen('result');
+  };
+  const bgCss = bg === 'custom' && img ? `url(${img}) center/cover no-repeat` : (BGS.find(b => b.id === bg) || BGS[0]).css;
 
-            const correctAnswer = quizQuestions[currentQuestion].a;
-            const allOptions = document.querySelectorAll(".option");
-            const feedbackEl = document.getElementById("feedback");
+  let view;
+  if (screen === 'setup') view = html`<${Setup} onPlay=${begin} onBack=${() => setScreen('home')} />`;
+  else if (screen === 'quiz') view = html`<${Quiz} key=${run.nonce} run=${run} onDone=${finish} onQuit=${() => setScreen('home')} />`;
+  else if (screen === 'result') view = html`<${Result} res=${res} onAgain=${() => begin(res.run)} onHome=${() => setScreen('home')} onBoard=${() => setScreen('board')} />`;
+  else if (screen === 'board') view = html`<${Board} lb=${lb} name=${name} id=${boardId} setId=${setBoardId} onClear=${() => confirm('Clear all saved scores on this device?') && setLb({})} />`;
+  else view = html`<${Home} name=${name} setName=${setName} lb=${lb} onPlay=${begin} onCustom=${() => setScreen('setup')} />`;
 
-            allOptions.forEach(function (btn) {
-                btn.disabled = true;
-                if (btn.textContent === correctAnswer) {
-                    btn.classList.add("correct");
-                }
-            });
+  return html`<div>
+    <${Backdrop} css=${bgCss} />
+    <div class="app">
+      <header class="top">
+        <button class="brand nb" style=${{ fontFamily: 'var(--serif)' }} onClick=${() => setScreen('home')}>QuizMaster</button>
+        <nav class="nav">
+          <button class="nb" onClick=${() => setScreen('board')}>Leaderboards</button>
+          <button class="nb" onClick=${() => setPickBg(true)}>Background</button>
+          <button class=${'nb note' + (music ? '' : ' off')} aria-label="Music" aria-pressed=${music} title=${music ? 'Music on' : 'Music off'} onClick=${toggleMusic}>♪</button>
+        </nav>
+      </header>
+      <main class="screen" key=${screen}>${view}</main>
+    </div>
+    ${pickBg && html`<${BgPicker} bg=${bg} setBg=${setBg} img=${img} setImg=${setImg} onClose=${() => setPickBg(false)} />`}
+  </div>`;
+}
 
-            if (selectedOption === correctAnswer) {
-                totalScore++;
-                document.getElementById("score").textContent = "Score: " + totalScore;
-                feedbackEl.textContent = "Correct!";
-                feedbackEl.className = "feedback-correct";
-            } else {
-                clickedButton.classList.add("wrong");
-                feedbackEl.textContent = "Incorrect! The correct answer is " + correctAnswer + ".";
-                feedbackEl.className = "feedback-wrong";
-            }
-
-            document.getElementById("nextButton").disabled = false;
-        }
-
-        function nextQuestion() {
-            if (currentQuestion < 9) {
-                currentQuestion++;
-                showQuestion();
-            } else {
-                showResult();
-            }
-        }
-
-        function showResult() {
-            document.getElementById("quiz").classList.add("hidden");
-            document.getElementById("result").classList.remove("hidden");
-
-            document.getElementById("finalScore").textContent =
-                "Your Score: " + totalScore + " / 10";
-
-            const previousBest = Number(localStorage.getItem("quizmaster_best") || 0);
-            if (totalScore > previousBest) {
-                localStorage.setItem("quizmaster_best", totalScore);
-                updateBestScoreDisplay();
-            }
-
-            if (totalScore >= 8) {
-                document.getElementById("resultMessage").textContent =
-                    "Excellent work! You really know your General Knowledge!";
-            } else if (totalScore >= 5) {
-                document.getElementById("resultMessage").textContent =
-                    "Good effort! Keep learning and try again.";
-            } else {
-                document.getElementById("resultMessage").textContent =
-                    "Nice try! A fresh set of questions is waiting for you.";
-            }
-        }
-    </script>
-
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+});
+</script>
 </body>
 </html>
