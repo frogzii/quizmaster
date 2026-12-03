@@ -23,6 +23,7 @@ The whole game lives in one file: open `index.html` in a browser and play.
 - **Backgrounds:** 15 presets (gradients, solid colours, patterns) or upload your own picture.
 - **Music:** an ambient score generated in code, with a music-note button to turn it on or off. The same button controls the sound effects.
 - **Keyboard:** keys 1-4 pick an answer.
+- **Buy me a coffee:** a joke button at the bottom of the home screen. It takes no money; it opens a rickroll video in a new tab.
 
 About 580 questions, from friendly to testing. Questions you have already played are held back until you have seen the rest of that topic.
 
